@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light">
+<title>RTK Log Check · 定位日志检查</title>
+<style>/* BUILD:CSS */</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="symbols">
+<symbol id="file" viewBox="0 0 24 24"><path d="M14 2H5v20h14V7zM14 2v6h5M8 12h8M8 16h5"/></symbol>
+<symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
+<symbol id="settings" viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/></symbol>
+<symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="wave" viewBox="0 0 24 24"><path d="M2 13h5l3-9 4 16 3-9h5"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5L12 2zM8 12l3 3 5-6"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="6" y="5" width="14" height="17" rx="2"/><rect x="9" y="2" width="8" height="5" rx="1" fill="white"/><path d="M10 12h6m-6 4h4"/></symbol>
+</svg>
+<header><div class="wrap top">
+<div class="brand"><svg class="brandPic" width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#0f3937"/><g fill="none" stroke="#75e0b1" stroke-width="1.8" stroke-linecap="round"><path d="M6 23c3-10 8-15 16-16m-13 21c3-11 10-17 19-17m-13 17c1-8 7-12 15-12"/><circle cx="24" cy="24" r="4" fill="#75e0b1"/></g></svg>RTK Log Check</div>
+<div class="actions"><span class="private"><svg><use href="#lock"/></svg><span data-i="local"></span></span><button id="language" class="quiet">EN</button></div>
+</div></header>
+<main class="wrap">
+<section class="intro">
+<div><h1 data-i="title"></h1><div class="source"><span class="badge" id="source"></span><span id="info"></span></div></div>
+<div class="actions"><button id="paste"><svg><use href="#copy"/></svg><span data-i="paste"></span></button><button class="primary" id="pick"><svg><use href="#upload"/></svg><span data-i="pick"></span></button><input type="file" id="log" accept=".nmea,.log,.txt,.gps,text/plain" hidden></div>
+</section>
+<div id="drop"><span data-i="hint"></span><button class="link" id="demo" data-i="demo"></button></div>
+<div id="status" role="status" aria-live="polite" hidden></div>
+<section class="metrics" id="metrics"></section>
+<section class="chart">
+<div class="charthead"><h2 data-i="chart"></h2><div id="legend"></div></div>
+<div id="plot" role="img"></div>
+<div class="chartfoot"><span id="axis"></span><span id="inspect" aria-live="polite"></span></div>
+</section>
+<section class="box">
+<div class="toolbar"><div class="label"><h2 data-i="issues"></h2><span class="count" id="count"></span></div>
+<div class="actions">
+<button class="compact" id="tune"><svg><use href="#settings"/></svg><span data-i="tune"></span></button>
+<button class="compact" id="json"><svg><use href="#down"/></svg>JSON</button>
+<button class="compact" id="csv"><svg><use href="#down"/></svg>CSV</button></div></div>
+<div id="filters"></div>
+<div class="scroll"><table><thead><tr><th data-i="line"></th><th data-i="event"></th><th data-i="value"></th><th data-i="action"></th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="pages"><span id="notes"></span><div class="actions" id="pagebuttons"><button id="prev">‹</button><span id="page"></span><button id="next">›</button></div></div>
+</section>
+<section class="box extra"><h2 data-i="detail"></h2><dl id="stats"></dl></section>
+<footer><span data-i="privacy"></span><span id="ver"></span></footer>
+</main>
+<dialog id="pasteBox">
+<div class="dialoghead"><h2 data-i="paste"></h2><button class="close" aria-label="Close">×</button></div>
+<p data-i="pasteHelp"></p><textarea id="raw" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none" placeholder="$GNGGA,…" aria-label="NMEA"></textarea>
+<div class="dialogfoot"><button class="close" data-i="cancel"></button><button class="primary" id="read" data-i="read"></button></div></dialog>
+<dialog id="tuneBox">
+<div class="dialoghead"><h2 data-i="tune"></h2><button class="close" aria-label="Close">×</button></div>
+<p data-i="limitInfo"></p><div id="inputs"></div>
+<div class="dialogfoot"><button id="reset" data-i="reset"></button><button class="primary" id="apply" data-i="apply"></button></div></dialog>
+<div id="overlay" hidden><span data-i="release"></span></div>
+<script>/* BUILD:CORE */</script>
+<script>/* BUILD:DATA */</script>
+<script>/* BUILD:APP */</script>
+</body>
+</html>

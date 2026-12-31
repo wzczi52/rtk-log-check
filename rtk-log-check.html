@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light">
+<title>RTK Log Check · 定位日志检查</title>
+<style>*{box-sizing:border-box}
+:root{font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#172c32;background:#f4f7f7;--muted:#5b707a;--line:#dce5e6;--green:#087253;--fixed:#6be5b6;--float:#ffcb74;--other:#82b3ff;--none:#ff827c}
+body,h1,h2,p,dl,dd{margin:0}
+body{font-variant-numeric:tabular-nums}
+button,input,textarea,select{font:inherit;color:inherit}
+button{border:1px solid #d3dfe0;border-radius:8px;background:#fff;font-weight:550;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 15px;min-height:40px;white-space:nowrap}
+button:hover{background:#edf4f3;border-color:#adc5c2}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #2897ae;outline-offset:3px}
+button:disabled{opacity:.45;cursor:default}
+button.primary{color:white;background:#087458;border-color:#087458}
+button.primary:hover{background:#04553f}
+button.quiet,.compact{min-height:34px;font-size:13px;padding:0 11px}
+button.link{padding:0;min-height:24px;color:var(--green);border:0;background:none}
+button.link:hover{text-decoration:underline}
+svg:not(.brandPic){display:inline-block;vertical-align:middle;width:17px;height:17px;stroke:currentColor;fill:none;stroke-linejoin:round;stroke-linecap:round;stroke-width:1.7;flex-shrink:0}
+.symbols{position:absolute;width:0!important;height:0!important}
+.wrap{width:min(1120px,92%);margin:auto}
+header{background:#fff;border-bottom:1px solid var(--line)}
+.top,.intro,.actions,.brand,.private,.source,.toolbar,.label,.charthead,#legend,.chartfoot,.pages,.dialoghead,.dialogfoot,footer,#drop,.metrichead,.key{display:flex;align-items:center;gap:10px}
+.top,.intro,.charthead,.chartfoot,.pages,.dialoghead,footer,.toolbar,#drop,.metrichead{justify-content:space-between}
+.top{min-height:68px}
+.brand{font:700 19px/1.2 "Segoe UI",sans-serif;letter-spacing:-.65px}
+.private{font-size:13px;color:#49665e;gap:6px;margin-right:10px}
+.private svg{color:var(--green)}
+.intro{margin:30px 0 15px;gap:18px;flex-wrap:wrap}
+h1{font-size:clamp(25px,2.6vw,32px);letter-spacing:-.7px;line-height:1.3;font-weight:690}
+h2{font-size:17px;font-weight:650;letter-spacing:-.25px}
+.source{margin-top:8px;color:var(--muted);font-size:13px;flex-wrap:wrap;gap:8px}
+.badge,.count{display:inline-flex;align-items:center;background:#e3edfa;color:#345a8b;border-radius:5px;font-size:12px;padding:2px 8px;font-weight:600}
+.badge.real{background:#deeee6;color:#116044}
+#drop{font-size:13px;color:var(--muted);margin-bottom:16px;flex-wrap:wrap;gap:4px}
+#drop button:disabled{display:none}
+#status{padding:12px 16px;margin-bottom:16px;background:#fff3d6;color:#805217;border-radius:8px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.metric,.box{border:1px solid var(--line);border-radius:14px;background:white;box-shadow:0 2px 3px #182f4203}
+.metric{padding:17px 20px 16px;min-width:0}
+.metrichead,.caption{color:var(--muted);font-size:13px}
+.metrichead{font-size:14px;font-weight:520}
+.metrichead svg{width:19px;height:19px;color:#597d77}
+.big{font-size:32px;font-weight:640;line-height:1.3;letter-spacing:-1px;margin:7px 0 4px;overflow-wrap:anywhere}
+.big small{font-size:19px;font-weight:520;letter-spacing:0;margin-left:3px}
+.metric:first-child .big{color:var(--green)}
+.caption{font-size:12px}
+.chart{background:#112f34;color:white;padding:20px 24px 16px;border-radius:14px;margin-bottom:18px}
+.charthead,.toolbar,.chartfoot{flex-wrap:wrap;row-gap:12px}
+#legend{gap:18px;flex-wrap:wrap;row-gap:6px;font-size:12px;color:#d2e1e3}
+.key{gap:6px}
+.key i,.dot{display:inline-block;width:9px;height:9px;border-radius:3px;flex-shrink:0}
+.key b{font-weight:600;color:white}
+#plot{margin:20px 0 12px;position:relative;min-height:96px}
+#plot svg{width:100%;height:102px;display:block;stroke:none;overflow:visible}
+#plot text{font:12px "Segoe UI","Microsoft YaHei",sans-serif;fill:#c0d3d7}
+#plot .bucket:hover{fill:#fff;opacity:.15}
+#plot .empty{color:#d2e1e3;text-align:center;padding:32px}
+.chartfoot{font-size:12px;color:#b1c9cd;gap:5px 15px;border-top:1px solid #335055;padding-top:12px}
+#inspect{color:#e4f5f0}
+.box{overflow:hidden;margin-bottom:18px}
+.toolbar{padding:18px 22px 14px}
+.count{border-radius:20px;background:#edf2f3;color:#3d555d;min-width:25px;justify-content:center}
+#filters{display:flex;gap:6px;padding:0 22px 14px;flex-wrap:wrap}
+#filters button{min-height:30px;font-size:12px;background:transparent;border:0;color:var(--muted);border-radius:6px;padding:0 11px}
+#filters button[aria-pressed=true]{color:#08664a;background:#e3f3ed}
+#filters button:hover{background:#edf4f3}
+.scroll{overflow-x:auto}
+table{width:100%;text-align:left;border-collapse:collapse;font-size:13px}
+th{font-weight:500;color:var(--muted);background:#f5f8f9}
+td,th{padding:12px 18px;border-block:1px solid #e8eeee}
+td:first-child,th:first-child{padding-left:23px;width:11%;color:var(--muted)}
+td:nth-child(2){width:23%;font-weight:550}
+td:nth-child(3){width:15%;font-variant-numeric:tabular-nums}
+td:last-child{color:#4d646c;padding-right:22px}
+.dot{width:7px;height:7px;margin-right:9px;border-radius:50%;vertical-align:2px}
+.pages{font-size:12px;color:var(--muted);padding:13px 22px;flex-wrap:wrap}
+.pages button{font-size:17px;min-height:28px;padding:0 10px}
+.extra{padding:19px 22px}
+dl{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 24px;margin-top:15px}
+dt{font-size:12px;color:var(--muted)}
+dd{font-size:16px;margin-top:3px;font-weight:600}
+footer{font-size:12px;color:var(--muted);padding:4px 0 30px;align-items:flex-start}
+footer span:last-child{white-space:nowrap}
+dialog{border:1px solid var(--line);border-radius:16px;width:min(560px,92vw);padding:23px;color:inherit;box-shadow:0 20px 100px #16333640}
+dialog::backdrop{background:#10272d77}
+dialog p{color:var(--muted);font-size:13px;margin:12px 0}
+.dialoghead button{border:none;font-size:21px;min-height:32px;padding:0 10px}
+.dialogfoot{margin-top:20px;justify-content:flex-end}
+textarea,input{border:1px solid #c8d8da;border-radius:8px;padding:10px;max-width:100%}
+textarea{width:100%;resize:vertical;min-height:200px;font:13px/1.5 monospace}
+#inputs label{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:12px}
+input{width:120px}
+#overlay{position:fixed;inset:12px;background:#effbf6f7;border:3px dashed #10855d;border-radius:20px;display:grid;place-items:center;z-index:20;font-size:20px;color:var(--green);font-weight:bold;pointer-events:none}
+[hidden]{display:none!important}
+@media(max-width:850px){.metrics,dl{grid-template-columns:repeat(2,1fr)}.metric{padding:13px 15px}.charthead{align-items:flex-start;flex-direction:column}table{min-width:650px}.intro{margin-top:23px}.wrap{width:93%}}
+@media(max-width:560px){.brand{font-size:16px;gap:8px}.brandPic{width:29px;height:29px}.private{margin:0}.private span{display:none}.top{min-height:57px}.intro .actions{width:100%}.intro button{flex:1}.metrichead{font-size:13px}.metrichead svg{display:none}.metrics{gap:9px}.metric{padding:13px 12px}.big{font-size:27px}.chart,.extra{padding:16px}.charthead{gap:9px}#legend{gap:5px 11px}.toolbar,.pages{padding:14px}.toolbar .actions{gap:6px}.compact{padding:0 9px}#filters{padding:0 12px 12px;gap:3px}#filters button{padding:0 7px}.source{font-size:12px}#drop{font-size:12px}.chartfoot{font-size:11px}.caption{line-height:1.45;font-size:11px}.metric,.box,.chart{border-radius:11px}.intro{gap:14px}.wrap{width:92%}footer{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="symbols">
+<symbol id="file" viewBox="0 0 24 24"><path d="M14 2H5v20h14V7zM14 2v6h5M8 12h8M8 16h5"/></symbol>
+<symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
+<symbol id="settings" viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/></symbol>
+<symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="wave" viewBox="0 0 24 24"><path d="M2 13h5l3-9 4 16 3-9h5"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5L12 2zM8 12l3 3 5-6"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="6" y="5" width="14" height="17" rx="2"/><rect x="9" y="2" width="8" height="5" rx="1" fill="white"/><path d="M10 12h6m-6 4h4"/></symbol>
+</svg>
+<header><div class="wrap top">
+<div class="brand"><svg class="brandPic" width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#0f3937"/><g fill="none" stroke="#75e0b1" stroke-width="1.8" stroke-linecap="round"><path d="M6 23c3-10 8-15 16-16m-13 21c3-11 10-17 19-17m-13 17c1-8 7-12 15-12"/><circle cx="24" cy="24" r="4" fill="#75e0b1"/></g></svg>RTK Log Check</div>
+<div class="actions"><span class="private"><svg><use href="#lock"/></svg><span data-i="local"></span></span><button id="language" class="quiet">EN</button></div>
+</div></header>
+<main class="wrap">
+<section class="intro">
+<div><h1 data-i="title"></h1><div class="source"><span class="badge" id="source"></span><span id="info"></span></div></div>
+<div class="actions"><button id="paste"><svg><use href="#copy"/></svg><span data-i="paste"></span></button><button class="primary" id="pick"><svg><use href="#upload"/></svg><span data-i="pick"></span></button><input type="file" id="log" accept=".nmea,.log,.txt,.gps,text/plain" hidden></div>
+</section>
+<div id="drop"><span data-i="hint"></span><button class="link" id="demo" data-i="demo"></button></div>
+<div id="status" role="status" aria-live="polite" hidden></div>
+<section class="metrics" id="metrics"></section>
+<section class="chart">
+<div class="charthead"><h2 data-i="chart"></h2><div id="legend"></div></div>
+<div id="plot" role="img"></div>
+<div class="chartfoot"><span id="axis"></span><span id="inspect" aria-live="polite"></span></div>
+</section>
+<section class="box">
+<div class="toolbar"><div class="label"><h2 data-i="issues"></h2><span class="count" id="count"></span></div>
+<div class="actions">
+<button class="compact" id="tune"><svg><use href="#settings"/></svg><span data-i="tune"></span></button>
+<button class="compact" id="json"><svg><use href="#down"/></svg>JSON</button>
+<button class="compact" id="csv"><svg><use href="#down"/></svg>CSV</button></div></div>
+<div id="filters"></div>
+<div class="scroll"><table><thead><tr><th data-i="line"></th><th data-i="event"></th><th data-i="value"></th><th data-i="action"></th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="pages"><span id="notes"></span><div class="actions" id="pagebuttons"><button id="prev">‹</button><span id="page"></span><button id="next">›</button></div></div>
+</section>
+<section class="box extra"><h2 data-i="detail"></h2><dl id="stats"></dl></section>
+<footer><span data-i="privacy"></span><span id="ver"></span></footer>
+</main>
+<dialog id="pasteBox">
+<div class="dialoghead"><h2 data-i="paste"></h2><button class="close" aria-label="Close">×</button></div>
+<p data-i="pasteHelp"></p><textarea id="raw" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none" placeholder="$GNGGA,…" aria-label="NMEA"></textarea>
+<div class="dialogfoot"><button class="close" data-i="cancel"></button><button class="primary" id="read" data-i="read"></button></div></dialog>
+<dialog id="tuneBox">
+<div class="dialoghead"><h2 data-i="tune"></h2><button class="close" aria-label="Close">×</button></div>
+<p data-i="limitInfo"></p><div id="inputs"></div>
+<div class="dialogfoot"><button id="reset" data-i="reset"></button><button class="primary" id="apply" data-i="apply"></button></div></dialog>
+<div id="overlay" hidden><span data-i="release"></span></div>
+<script>'use strict';
+
+// One implementation for the offline page and the Node.js CLI.
+const RtkLogCheck = (() => {
+  const VERSION = '0.1.0';
+  const DEFAULTS = Object.freeze({ gap: 2, age: 5, hdop: 2 });
+  const DETAIL_LIMIT = 500;
+  const MAX_LINE = 65536;
+  const MAX_BINS = 240;
+
+  function checksum(body) {
+    let value = 0;
+    for (let i = 0; i < body.length; i++) value ^= body.charCodeAt(i);
+    return value.toString(16).toUpperCase().padStart(2, '0');
+  }
+
+  function utc(value) {
+    if (!/^(?:[01]\d|2[0-3])[0-5]\d[0-5]\d(?:\.\d{1,6})?$/.test(value)) return null;
+    return Math.round((Number(value.slice(0, 2)) * 3600 +
+      Number(value.slice(2, 4)) * 60 + Number(value.slice(4))) * 1e6);
+  }
+
+  function angle(value, side, lat) {
+    const shape = lat ? /^\d{4}(?:\.\d+)?$/ : /^\d{5}(?:\.\d+)?$/;
+    if (!shape.test(value) || !(lat ? /^[NS]$/ : /^[EW]$/).test(side)) return false;
+    const n = lat ? 2 : 3;
+    const deg = Number(value.slice(0, n)), min = Number(value.slice(n));
+    const bound = lat ? 90 : 180;
+    return min < 60 && (deg < bound || (deg === bound && min === 0));
+  }
+
+  function position(fields, index) {
+    return angle(fields[index], fields[index + 1], true) &&
+      angle(fields[index + 2], fields[index + 3], false);
+  }
+
+  function decimal(value) {
+    return /^\d+(?:\.\d+)?$/.test(value) && Number.isFinite(Number(value)) &&
+      Number(value) <= 1e6;
+  }
+
+  // Keep a bounded overview even for long sessions. Adjacent buckets retain
+  // all four counts so a short loss of fix survives downsampling.
+  function timeline() {
+    let width = 1, bins = [];
+    function push(key, line, number) {
+      if (bins.length === MAX_BINS && bins.at(-1).count === width) {
+        const merged = [];
+        for (let i = 0; i < bins.length; i += 2) {
+          const a = bins[i], b = bins[i + 1];
+          for (const k of ['count', 'fixed', 'float', 'other', 'none']) a[k] += b[k];
+          a.last = b.last;
+          merged.push(a);
+        }
+        bins = merged;
+        width *= 2;
+      }
+      if (!bins.length || bins.at(-1).count === width) {
+        bins.push({ first: number, last: number, line, count: 0, fixed: 0, float: 0, other: 0, none: 0 });
+      }
+      const bin = bins.at(-1);
+      bin[key]++;
+      bin.count++;
+      bin.last = number;
+    }
+    return { push, get: () => bins };
+  }
+
+  function create(options = {}) {
+    const thresholds = {};
+    for (const [key, fallback] of Object.entries(DEFAULTS)) {
+      const v = options[key] === undefined ? fallback : options[key];
+      if (!Number.isFinite(v) || v <= 0 || v > 1e6) throw new RangeError(key);
+      thresholds[key] = v;
+    }
+    const report = {
+      version: VERSION, thresholds, lines: 0, ignoredLines: 0, unsupported: 0,
+      recognized: 0, rejected: 0, checksumErrors: 0,
+      gga: { count: 0, fixed: 0, float: 0, other: 0, none: 0, fixedPercent: null,
+        drops: 0, maxGap: null, maxAge: null, maxHdop: null, minSatellites: null },
+      rmc: { count: 0, void: 0 }, gst: { count: 0, maxHorizontalSigma: null },
+      issueCounts: {}, issueTotal: 0, issues: [], truncated: false, bins: []
+    };
+    const g = report.gga;
+    const plot = timeline();
+    let previous = null, lastQuality = null, finished = false;
+    function issue(code, value = null) {
+      report.issueCounts[code] = (report.issueCounts[code] || 0) + 1;
+      report.issueTotal++;
+      if (report.issues.length < DETAIL_LIMIT) {
+        report.issues.push({ line: report.lines, code, value });
+      } else report.truncated = true;
+    }
+    function reject(code) {
+      report.rejected++;
+      if (code === 'CHECKSUM' || code === 'NO_CHECKSUM') report.checksumErrors++;
+      issue(code);
+    }
+    function quality(f, t) {
+      if (f.length < 9 || !/^[0-9]$/.test(f[6])) return reject('FIELDS');
+      const q = Number(f[6]);
+      if (q && !position(f, 2)) return reject('POSITION');
+      if ((f[7] && !/^\d{1,3}$/.test(f[7])) || (f[8] && !decimal(f[8])) ||
+          (f[13] && !decimal(f[13]))) return reject('FIELDS');
+      const key = q === 4 ? 'fixed' : q === 5 ? 'float' : q === 0 ? 'none' : 'other';
+      g.count++;
+      g[key]++;
+      plot.push(key, report.lines, g.count);
+      if (previous !== null) {
+        // Time-of-day only. Assume a backward jump > 12 h crosses midnight.
+        let dt = t - previous;
+        if (dt < -43200e6) dt += 86400e6;
+        const seconds = dt / 1e6;
+        if (dt < 0) issue('REVERSED', seconds);
+        else if (dt === 0) issue('DUPLICATE', 0);
+        else {
+          g.maxGap = Math.max(g.maxGap ?? 0, seconds);
+          if (seconds > thresholds.gap) issue('GAP', seconds);
+        }
+      }
+      previous = t;
+      if (lastQuality === 'fixed' && key !== 'fixed') { g.drops++; issue('FIX_LOST', q); }
+      if (key === 'none' && lastQuality !== 'none') issue('NO_FIX');
+      lastQuality = key;
+      if (f[7]) g.minSatellites = Math.min(g.minSatellites ?? Infinity, Number(f[7]));
+      if (f[8]) {
+        const hdop = Number(f[8]);
+        g.maxHdop = Math.max(g.maxHdop ?? 0, hdop);
+        if (hdop > thresholds.hdop) issue('HDOP', hdop);
+      }
+      if (f[13]) {
+        const age = Number(f[13]);
+        g.maxAge = Math.max(g.maxAge ?? 0, age);
+        if (age > thresholds.age) issue('AGE', age);
+      }
+    }
+
+    function sentence(raw) {
+      const id = /^\$[A-Z]{2}(GGA|RMC|GST)(?=,|\*|$)/.exec(raw);
+      if (!id) { report.unsupported++; return; }
+      report.recognized++;
+      const star = raw.indexOf('*');
+      if (star < 0) return reject('NO_CHECKSUM');
+      const body = raw.slice(1, star), stamp = raw.slice(star + 1);
+      if (!/^[\x20-\x7e]+$/.test(body) || !/^[\dA-Fa-f]{2}$/.test(stamp) ||
+          checksum(body) !== stamp.toUpperCase()) return reject('CHECKSUM');
+      const f = body.split(',');
+      const t = utc(f[1]);
+      if (t === null) return reject('TIME');
+      if (id[1] === 'GGA') return quality(f, t);
+      if (id[1] === 'RMC') {
+        if (f.length < 10 || !/^[AV]$/.test(f[2])) return reject('FIELDS');
+        if (f[2] === 'A' && !position(f, 3)) return reject('POSITION');
+        report.rmc.count++;
+        if (f[2] === 'V') { report.rmc.void++; issue('RMC_VOID'); }
+        return;
+      }
+      if (f.length < 9 || !decimal(f[6]) || !decimal(f[7])) return reject('FIELDS');
+      report.gst.count++;
+      const sigma = Math.hypot(Number(f[6]), Number(f[7]));
+      report.gst.maxHorizontalSigma = Math.max(report.gst.maxHorizontalSigma ?? 0,
+        Number(sigma.toFixed(6)));
+    }
+
+    function line(value) {
+      if (finished) throw new Error('Analysis already finalized');
+      report.lines++;
+      if (value === null || value.length > MAX_LINE) { issue('LONG_LINE'); return; }
+      const start = value.indexOf('$');
+      if (start < 0) { report.ignoredLines++; return; }
+      const parts = value.slice(start + 1).split('$');
+      for (const part of parts) sentence('$' + part.trimEnd());
+    }
+
+    function finish() {
+      if (!finished) {
+        if (!g.count) issue('NO_GGA');
+        else {
+          g.fixedPercent = Number((g.fixed * 100 / g.count).toFixed(4));
+          if (!g.fixed) issue('NO_FIXED');
+        }
+        report.bins = plot.get();
+        finished = true;
+      }
+      return report;
+    }
+    return { line, finish };
+  }
+
+  // Stream UTF-8 text in arbitrary chunks. CR, LF and CRLF each count once.
+  function stream(options) {
+    const checker = create(options);
+    let partial = '', overflow = false, afterCR = false, done = false;
+    function append(s) {
+      if (partial.length + s.length > MAX_LINE) overflow = true;
+      if (!overflow) partial += s;
+    }
+    function flush() {
+      checker.line(overflow ? null : partial);
+      partial = ''; overflow = false;
+    }
+    function write(chunk) {
+      if (done) throw new Error('Analysis already finalized');
+      if (!chunk.length) return;
+      let start = afterCR && chunk[0] === '\n' ? 1 : 0;
+      afterCR = false;
+      for (let i = start; i < chunk.length; i++) {
+        if (chunk[i] !== '\r' && chunk[i] !== '\n') continue;
+        append(chunk.slice(start, i));
+        flush();
+        if (chunk[i] === '\r') {
+          if (i === chunk.length - 1) afterCR = true;
+          else if (chunk[i + 1] === '\n') i++;
+        }
+        start = i + 1;
+      }
+      append(chunk.slice(start));
+    }
+    function finish() {
+      if (!done && (partial.length || overflow)) flush();
+      done = true;
+      return checker.finish();
+    }
+    return { write, finish };
+  }
+
+  function analyze(text, options) {
+    const reader = stream(options);
+    reader.write(text);
+    return reader.finish();
+  }
+
+  function csv(report) {
+    const rows = ['line,code,value'];
+    for (const {line, code, value} of report.issues) rows.push([line, code, value].join(','));
+    return rows.join('\r\n') + '\r\n';
+  }
+
+  return { VERSION, DEFAULTS, DETAIL_LIMIT, create, stream, analyze, checksum, csv };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = RtkLogCheck;
+</script>
+<script>const DEMO_LOG = "$GNGGA,080000.00,0100.0000,N,00200.0000,E,1,12,0.9,15.0,M,,M,,*59\r\n$GNRMC,080000.00,A,0100.0000,N,00200.0000,E,0.0,,010126,,,A*61\r\n$GNGST,080000.00,0.5,0.03,0.02,0.0,0.012,0.016,0.025*46\r\n$GNGGA,080001.00,0100.0000,N,00200.0000,E,1,12,0.9,15.0,M,,M,,*58\r\n$GNGGA,080002.00,0100.0000,N,00200.0000,E,1,12,0.9,15.0,M,,M,,*5B\r\n$GNGGA,080003.00,0100.0000,N,00200.0000,E,1,12,0.9,15.0,M,,M,,*5A\r\n$GNGGA,080004.00,0100.0000,N,00200.0000,E,5,12,0.9,15.0,M,,M,2.1,*74\r\n$GNGGA,080005.00,0100.0000,N,00200.0000,E,5,12,0.9,15.0,M,,M,2.1,*75\r\n$GNGGA,080006.00,0100.0000,N,00200.0000,E,5,12,0.9,15.0,M,,M,2.1,*76\r\n$GNGGA,080007.00,0100.0000,N,00200.0000,E,5,12,0.9,15.0,M,,M,2.1,*77\r\n$GNGGA,080008.00,0100.0000,N,00200.0000,E,5,12,0.9,15.0,M,,M,2.1,*78\r\n$GNGGA,080009.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*70\r\n$GNGGA,080010.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*78\r\n$GNRMC,080010.00,A,0100.0000,N,00200.0000,E,0.0,,010126,,,A*60\r\n$GNGST,080010.00,0.5,0.03,0.02,0.0,0.012,0.016,0.025*47\r\n$GNGGA,080011.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*79\r\n$GNGGA,080012.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7A\r\n$GNGGA,080013.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7B\r\n$GNGGA,080014.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7C\r\n$GNGGA,080015.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7D\r\n$GNGGA,080016.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7E\r\n$GNGGA,080017.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7F\r\n$GNGGA,080018.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*70\r\n$GNGGA,080019.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*71\r\n$GNGGA,080020.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7B\r\n$GNRMC,080020.00,A,0100.0000,N,00200.0000,E,0.0,,010126,,,A*63\r\n$GNGST,080020.00,0.5,0.03,0.02,0.0,0.012,0.016,0.025*44\r\n$GNGGA,080021.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7A\r\n$GNGGA,080022.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*79\r\n$GNGGA,080023.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*78\r\n$GNGGA,080024.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7F\r\n$GNGGA,080025.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7E\r\n$GNGGA,080026.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7D\r\n$GNGGA,080027.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7C\r\n$GNGGA,080028.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*73\r\n$GNGGA,080029.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*72\r\n$GNGGA,080030.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7A\r\n$GNRMC,080030.00,A,0100.0000,N,00200.0000,E,0.0,,010126,,,A*62\r\n$GNGST,080030.00,0.5,0.03,0.02,0.0,0.012,0.016,0.025*45\r\n$GNGGA,080031.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7B\r\n$GNGGA,080032.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*78\r\n$GNGGA,080033.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*79\r\n$GNGGA,080034.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7E\r\n$GNGGA,080035.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7F\r\n$GNGGA,080036.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7C\r\n$GNGGA,080037.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7D\r\n$GNGGA,080038.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*72\r\n$GNGGA,080039.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*73\r\n$GNGGA,080040.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7D\r\n$GNRMC,080040.00,A,0100.0000,N,00200.0000,E,0.0,,010126,,,A*65\r\n$GNGST,080040.00,0.5,0.03,0.02,0.0,0.012,0.016,0.025*42\r\n$GNGGA,080041.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7C\r\n$GNGGA,080042.00,0100.0000,N,00200.0000,E,5,12,0.9,15.0,M,,M,2.1,*76\r\n$GNGGA,080043.00,0100.0000,N,00200.0000,E,5,12,2.7,15.0,M,,M,2.1,*7B\r\n$GNGGA,080044.00,0100.0000,N,00200.0000,E,5,12,0.9,15.0,M,,M,2.1,*70\r\n$GNGGA,080045.00,0100.0000,N,00200.0000,E,5,12,0.9,15.0,M,,M,8.2,*78\r\n$GNGGA,080046.00,0100.0000,N,00200.0000,E,5,12,0.9,15.0,M,,M,2.1,*72\r\n$GNGGA,080047.00,0100.0000,N,00200.0000,E,5,12,0.9,15.0,M,,M,2.1,*73\r\n$GNGGA,080048.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*75\r\n$GNGGA,080049.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*74\r\n$GNGGA,080050.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7C\r\n$GNRMC,080050.00,A,0100.0000,N,00200.0000,E,0.0,,010126,,,A*64\r\n$GNGST,080050.00,0.5,0.03,0.02,0.0,0.012,0.016,0.025*43\r\n$GNGGA,080051.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7D\r\n$GNGGA,080052.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7E\r\n$GNGGA,080053.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7F\r\n$GNGGA,080054.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*78\r\n$GNGGA,080055.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*79\r\n$GNGGA,080056.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7A\r\n$GNGGA,080057.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7B\r\n$GNGGA,080058.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*74\r\n$GNGGA,080059.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*75\r\n$GNGGA,080100.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*78\r\n$GNRMC,080100.00,A,0100.0000,N,00200.0000,E,0.0,,010126,,,A*60\r\n$GNGST,080100.00,0.5,0.03,0.02,0.0,0.012,0.016,0.025*47\r\n$GNGGA,080101.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*79\r\n$GNGGA,080102.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7A\r\n$GNGGA,080103.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7B\r\n$GNGGA,080104.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7C\r\n$GNGGA,080105.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7D\r\n$GNGGA,080105.00,0100.0000,N,00200.0000,E,4,22,0.7,15,M,,M,1,*00\r\n$GNGGA,080106.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7E\r\n$GNGGA,080107.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7F\r\n$GNGGA,080108.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*70\r\n$GNGGA,080109.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*71\r\n$GNGGA,080110.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*79\r\n$GNRMC,080110.00,A,0100.0000,N,00200.0000,E,0.0,,010126,,,A*61\r\n$GNGST,080110.00,0.5,0.03,0.02,0.0,0.012,0.016,0.025*46\r\n$GNGGA,080111.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*78\r\n$GNGGA,080112.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7B\r\n$GNGGA,080113.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7A\r\n$GNGGA,080114.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7D\r\n$GNGGA,080115.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7C\r\n$GNGGA,080116.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7F\r\n$GNGGA,080117.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7E\r\n$GNGGA,080123.00,,,,,0,00,,,M,,M,,*5E\r\n$GNGGA,080124.00,,,,,0,00,,,M,,M,,*59\r\n$GNGGA,080125.00,,,,,0,00,,,M,,M,,*58\r\n$GNRMC,080125.00,V,,,,,0.0,,010126,,,N*47\r\n$GNGST,080125.00,0.5,0.03,0.02,0.0,0.012,0.016,0.025*40\r\n$GNGGA,080126.00,0100.0000,N,00200.0000,E,5,12,0.9,15.0,M,,M,2.1,*75\r\n$GNGGA,080127.00,0100.0000,N,00200.0000,E,5,12,0.9,15.0,M,,M,2.1,*74\r\n$GNGGA,080128.00,0100.0000,N,00200.0000,E,5,12,0.9,15.0,M,,M,2.1,*7B\r\n$GNGGA,080129.00,0100.0000,N,00200.0000,E,5,12,0.9,15.0,M,,M,2.1,*7A\r\n$GNGGA,080130.00,0100.0000,N,00200.0000,E,5,12,0.9,15.0,M,,M,2.1,*72\r\n$GNGGA,080131.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7A\r\n$GNGGA,080132.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*79\r\n$GNGGA,080133.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*78\r\n$GNGGA,080134.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7F\r\n$GNGGA,080135.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7E\r\n$GNRMC,080135.00,A,0100.0000,N,00200.0000,E,0.0,,010126,,,A*66\r\n$GNGST,080135.00,0.5,0.03,0.02,0.0,0.012,0.016,0.025*41\r\n$GNGGA,080136.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7D\r\n$GNGGA,080137.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7C\r\n$GNGGA,080138.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*73\r\n$GNGGA,080139.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*72\r\n$GNGGA,080140.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7C\r\n$GNGGA,080141.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7D\r\n$GNGGA,080142.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7E\r\n$GNGGA,080143.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7F\r\n$GNGGA,080144.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*78\r\n$GNGGA,080145.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*79\r\n$GNRMC,080145.00,A,0100.0000,N,00200.0000,E,0.0,,010126,,,A*61\r\n$GNGST,080145.00,0.5,0.03,0.02,0.0,0.012,0.016,0.025*46\r\n$GNGGA,080146.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7A\r\n$GNGGA,080147.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7B\r\n$GNGGA,080148.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*74\r\n$GNGGA,080149.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*75\r\n$GNGGA,080150.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7D\r\n$GNGGA,080151.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7C\r\n$GNGGA,080152.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7F\r\n$GNGGA,080153.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7E\r\n$GNGGA,080154.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*79\r\n$GNGGA,080155.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*78\r\n$GNRMC,080155.00,A,0100.0000,N,00200.0000,E,0.0,,010126,,,A*60\r\n$GNGST,080155.00,0.5,0.03,0.02,0.0,0.012,0.016,0.025*47\r\n$GNGGA,080156.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7B\r\n$GNGGA,080157.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7A\r\n$GNGGA,080158.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*75\r\n$GNGGA,080159.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*74\r\n$GNGGA,080200.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7B\r\n$GNGGA,080201.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7A\r\n$GNGGA,080202.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*79\r\n$GNGGA,080203.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*78\r\n$GNGGA,080204.00,0100.0000,N,00200.0000,E,4,22,0.9,15.0,M,,M,0.8,*7F\r\n";
+'use strict';
+const labels = {
+  local:['仅在本机处理','Runs locally'], title:['RTK 定位日志检查','RTK log analysis'],
+  paste:['粘贴文本','Paste text'], pick:['导入日志','Open log'],
+  hint:['可将一个 .nmea、.log 或 .txt 文件拖到此处。','Drop one .nmea, .log or .txt file here.'],
+  demo:['清除并查看示例','Clear and load demo'], chart:['定位状态序列','Fix history'],
+  issues:['检查结果','Findings'], tune:['调整阈值','Thresholds'], line:['原始行号','Line'],
+  event:['检查项','Finding'], value:['观测值','Value'], action:['建议排查','What to check'],
+  detail:['数据摘要','Log summary'],
+  privacy:['报告省略坐标、原文、文件名和绝对时间。固定解状态不能证明实测精度。','Reports omit coordinates, raw lines, filenames and absolute time. A fixed solution does not certify accuracy.'],
+  pasteHelp:['粘贴 NMEA 文本。内容仅在当前页面内存中处理，清除或刷新即可移除。','Paste NMEA text. It stays in page memory until you clear or reload.'],
+  cancel:['取消','Cancel'],read:['开始检查','Analyze'],
+  limitInfo:['观测值严格大于阈值时提示。请按设备输出频率和作业要求调整。','Only larger values are flagged. Adjust for the receiver rate and your workflow.'],
+  reset:['恢复默认值','Defaults'],apply:['重新检查','Apply'],release:['松开鼠标，检查日志','Drop to analyze'],
+  gap:['GGA 采样间隔（秒）','GGA interval (s)'], age:['差分龄期（秒）','Correction age (s)'], hdop:['水平精度因子 HDOP','HDOP'],
+  fixed:['固定解','Fixed'], float:['浮点解','Float'], other:['其他解','Other'], none:['无定位','No fix'],
+  demoName:['模拟日志','Synthetic demo'], textName:['粘贴文本','Pasted text'], fileName:['本地文件','Local file'],
+  rate:['固定解占比','Fixed GGA share'], drops:['固定解丢失','Losses of fix'], maxGap:['最长采样间隔','Longest interval'],
+  check:['校验问题','Checksum issues'], n:['次',''], seconds:['秒','s'], unit:['条',''],
+  all:['全部','All'], signal:['定位状态','Position'], timing:['时间连续性','Timing'], integrity:['数据完整性','Integrity'],
+  metric1:['条有效解析的 GGA','accepted GGA records'],metric2:['次进入无定位状态','no-fix intervals'],
+  metric3:['间隔超过','Intervals over'], metric4:['条语句被排除','rejected sentences'],
+  axis:['按 GGA 记录顺序排列，横轴不代表时长','GGA records in input order, not elapsed time'],
+  noPlot:['没有可绘制的 GGA 记录','No usable GGA records to plot'],
+  ok:['此分类下没有发现问题。','No findings in this category.'], max:['最大','Max.'],
+  sparse:['只显示前 500 条问题，统计覆盖全文。','First 500 findings shown. Totals cover the full input.'],
+  hintReport:['JSON 含汇总和明细，CSV 仅含问题明细。','JSON includes the summary and findings. CSV includes findings only.'],
+  allLines:['总行数','Input lines'], recv:['识别的语句','Recognized sentences'], unsupported:['其他语句','Unsupported sentences'],
+  ignored:['无语句的行','Lines without a sentence'], valid:['已解析 GGA','Accepted GGA'], minSv:['最少卫星数','Min. satellites'],
+  maxAge:['最大差分龄期','Max. correction age'], maxHdop:['最大 HDOP','Max. HDOP'],
+  gst:['最大水平标准差合成值','Max. horizontal RSS'], limit:['当前间隔阈值','Gap threshold'], limitAge:['差分龄期阈值','Age threshold'],
+  prev:['上一页','Previous page'],next:['下一页','Next page'],
+  working:['正在本地检查…','Analyzing locally…'], error:['无法读取日志。请检查文件后重试。下方仍为上一次的结果。','Could not read the log. Previous results remain below.'],
+  one:['每次只导入一个日志文件。','Import one log at a time.'],
+  invalid:['没有可用的 GGA 记录。请检查文件类型、UTC、校验和及字段格式。','No usable GGA. Check the file type, UTC, checksums and fields.'],
+  hover:['指向色条查看记录范围','Hover over a bar for record numbers'],
+  noneSeen:['未提供','Unavailable'],allGood:['按当前阈值未发现异常。','No findings with these thresholds.']
+};
+const findings = {
+  FIX_LOST:['signal','固定解丢失','Fixed solution lost','检查此行前后的遮挡、差分连接和接收机状态。','Check obstructions, correction link and receiver state around this line.'],
+  NO_FIX:['signal','进入无定位状态','No fix started','检查天线连接和可见卫星数。','Check the antenna and satellite visibility.'],
+  NO_FIXED:['signal','全程未见固定解','No fixed solution','确认设备是否输出质量码 4，并检查差分服务。','Check whether the receiver emits quality 4 and receives corrections.'],
+  HDOP:['signal','HDOP 偏高','High HDOP','查看卫星几何分布和遮挡情况。','Inspect satellite geometry and obstructions.'],
+  AGE:['signal','差分龄期过长','Stale corrections','检查差分服务延迟和网络连接。','Check correction latency and connectivity.'],
+  RMC_VOID:['signal','RMC 状态无效','RMC void','与相邻 GGA 记录交叉核对。','Cross-check nearby GGA records.'],
+  GAP:['timing','采样间隔过长','Sampling gap','排查漏记、传输断开或输出频率变化。','Check for skipped records, disconnects or a rate change.'],
+  REVERSED:['timing','时间倒退','Time reversed','检查日志拼接顺序和设备时钟。','Check concatenation order and receiver time.'],
+  DUPLICATE:['timing','时间重复','Duplicate time','排查重复采集或多个数据源混入。','Look for repeated samples or mixed receiver streams.'],
+  TIME:['integrity','UTC 格式无效','Invalid UTC','检查时分秒和小数位数。','Check hours, minutes, seconds and fractional precision.'],
+  POSITION:['integrity','坐标字段异常','Invalid position','核对度分格式、半球和坐标范围。','Check degree-minute format, hemispheres and bounds.'],
+  FIELDS:['integrity','字段缺失或格式错误','Invalid fields','检查字段顺序、分隔符和数值格式。','Review field order, delimiters and numeric formats.'],
+  CHECKSUM:['integrity','校验和错误','Bad checksum','检查串口传输、文本截断或行尾附加信息。','Check serial transport, truncation and trailing text.'],
+  NO_CHECKSUM:['integrity','缺少校验和','Missing checksum','确认设备是否输出星号和两位十六进制校验值。','Check for an asterisk and two hexadecimal digits.'],
+  LONG_LINE:['integrity','超长行已跳过','Oversized line skipped','请将日志按语句换行后重试。','Split the log into separate sentences per line.'],
+  NO_GGA:['integrity','没有可解析的 GGA','No usable GGA','确认日志包含带有效校验和的 GGA 语句。','Include GGA sentences with valid checksums.']
+};
+</script>
+<script>'use strict';
+(() => {
+  const byId = id => document.getElementById(id);
+  const api = RtkLogCheck;
+  const states = ['fixed','float','other','none'];
+  let lang = 0, filter = 'all', page = 0, job = 0;
+  let source = { kind:'demoName', text:DEMO_LOG };
+  let report = api.analyze(DEMO_LOG), limits = {...api.DEFAULTS};
+  const t = key => labels[key][lang];
+  const show = (n, suffix = '') => n == null ? '—' : n.toLocaleString(lang ? 'en-US' : 'zh-CN',
+    { maximumFractionDigits: 6 }) + suffix;
+  const withSeconds = n => show(n, ' s');
+  const size = 8;
+  const icon = key => '<svg aria-hidden="true"><use href="#' + key + '"/></svg>';
+  const num = key => report.issueCounts[key] || 0;
+
+  // Only program-owned labels, numeric fields and constant codes reach markup.
+  // The log and the selected filename are never interpolated into the DOM.
+  function metric(name, symbol, amount, unit, caption) {
+    return '<article class="metric"><div class="metrichead">' + t(name) + icon(symbol) +
+      '</div><div class="big">' + amount + '<small>' + unit + '</small></div>' +
+      '<div class="caption">' + caption + '</div></article>';
+  }
+
+  function overview() {
+    const r = report, g = r.gga;
+    byId('source').textContent = t(source.kind);
+    byId('source').classList.toggle('real',source.kind !== 'demoName');
+    byId('demo').disabled = source.kind === 'demoName';
+    byId('info').textContent = show(r.lines) + (lang ? ' lines' : ' 行') + '  ·  GGA ' +
+      show(g.count) + '  /  RMC ' + show(r.rmc.count) + '  /  GST ' + show(r.gst.count);
+    const pct = g.fixedPercent == null ? '—' : g.fixedPercent.toFixed(1);
+    byId('metrics').innerHTML = [
+      metric('rate','target',pct,g.count ? '%' : '',show(g.fixed) + ' / ' + show(g.count) + ' ' + t('metric1')),
+      metric('drops','wave',show(g.drops),t('n'),show(num('NO_FIX')) + ' ' + t('metric2')),
+      metric('maxGap','clock',show(g.maxGap),g.maxGap == null ? '' : 's',
+        lang ? 'Over ' + limits.gap + ' s: ' + show(num('GAP')) : show(num('GAP')) + ' 次间隔超过 ' + limits.gap + ' 秒'),
+      metric('check','shield',show(r.checksumErrors),t('unit'),show(r.rejected) + ' ' + t('metric4'))
+    ].join('');
+    const stats = [
+      [t('allLines'),show(r.lines)],[t('recv'),show(r.recognized)],[t('unsupported'),show(r.unsupported)],
+      [t('ignored'),show(r.ignored)],[t('minSv'),show(g.minSatellites)],[t('maxAge'),withSeconds(g.maxAge)],
+      [t('maxHdop'),show(g.maxHdop)],[t('gst'),show(r.gst.maxHorizontalSigma,' m')],
+      ['RMC · V',show(r.rmc.void)],[t('limit'),withSeconds(limits.gap)],[t('limitAge'),withSeconds(limits.age)],
+      [lang ? 'HDOP threshold' : 'HDOP 阈值',show(limits.hdop)]
+    ];
+    byId('stats').innerHTML = stats.map(([key,v])=>'<div><dt>'+key+'</dt><dd>'+v+'</dd></div>').join('');
+  }
+
+  function plot() {
+    const bins = report.bins, g = report.gga, el = byId('plot');
+    byId('legend').innerHTML = states.map(k =>
+      '<span class="key"><i style="background:var(--' + k + ')"></i>' + t(k) + ' <b>' +
+      show(g[k]) + '</b></span>').join('');
+    byId('axis').textContent = t('axis');
+    byId('inspect').textContent = bins.length ? t('hover') : '';
+    el.setAttribute('aria-label',states.map(k => t(k) + ' ' + g[k]).join(', '));
+    if (!bins.length) { el.innerHTML = '<div class="empty">' + t('noPlot') + '</div>'; return; }
+    const width = Math.max(el.clientWidth, 200), left = lang ? 52 : 50;
+    const step = (width - left) / bins.length;
+    let svg = '<svg aria-hidden="true" viewBox="0 0 ' + width + ' 104" preserveAspectRatio="none">';
+    states.forEach((k,j) => {
+      const y = 13 + j * 26;
+      svg += '<text x="0" y="' + (y + 4) + '">' + t(k) + '</text><path stroke="#426065" stroke-dasharray="3 4" stroke-width=".8" d="M' + left + ' ' + y + 'H' + width + '"/>';
+    });
+    bins.forEach((b,i) => {
+      const x = left + i * step, gap = Math.min(step * .23, 2);
+      states.forEach((k,j) => {
+        if (!b[k]) return;
+        const h = 4 + 14 * b[k] / b.count;
+        svg += '<rect x="' + (x + gap/2) + '" y="' + (13 + j*26 - h/2) + '" width="' +
+          (step-gap) + '" height="' + h + '" rx="' + Math.min(2,step/3) +
+          '" fill="var(--' + k + ')"/>';
+      });
+      svg += '<rect class="bucket" data-index="' + i + '" x="' + x + '" width="' + step +
+        '" height="104" fill="transparent"/>';
+    });
+    el.innerHTML = svg + '</svg>';
+  }
+
+  byId('plot').onpointermove = e => {
+    const b = report.bins[e.target.dataset.index];
+    if (!b) return;
+    byId('inspect').textContent = 'GGA #' + b.first + (b.last === b.first ? '' : '–' + b.last) +
+      '  ·  ' + states.filter(k => b[k]).map(k => t(k) + ' ' + b[k]).join(' / ');
+  };
+  byId('plot').onpointerleave = () => { byId('inspect').textContent = report.bins.length ? t('hover') : ''; };
+  new ResizeObserver(plot).observe(byId('plot'));
+
+  function table() {
+    const colors = { signal:'#d58b20', timing:'#357fd1', integrity:'#d75d4c' };
+    byId('count').textContent = show(report.issueTotal);
+    const cols = ['all','signal','timing','integrity'];
+    byId('filters').innerHTML = cols.map(k=>{
+      const n = Object.entries(report.issueCounts).reduce((s,[code,v]) =>
+        s + (k === 'all' || findings[code][0] === k ? v : 0), 0);
+      return '<button data-filter="' + k + '" aria-pressed="' + (k === filter) + '">' + t(k) + ' ' + show(n) + '</button>';
+    }).join('');
+    const list = report.issues.filter(d => filter === 'all' || findings[d.code][0] === filter);
+    const pages = Math.max(1, Math.ceil(list.length/size));
+    page = Math.min(page,pages-1);
+    const rows = list.slice(page*size,page*size+size).map(d => {
+      const x = findings[d.code];
+      let v = show(d.value, ['AGE','GAP','REVERSED','DUPLICATE'].includes(d.code) ? ' s' : '');
+      if (d.code === 'FIX_LOST') v = '4 → ' + d.value;
+      const n = ['NO_GGA','NO_FIXED'].includes(d.code) ? '—' : show(d.line);
+      return '<tr><td>' + n + '</td><td title="' + d.code + '"><i class="dot" style="background:' +
+        colors[x[0]] + '"></i>' + x[lang+1] + '</td><td>' + v + '</td><td>' + x[lang+3] + '</td></tr>';
+    });
+    byId('rows').innerHTML = rows.join('') || '<tr><td colspan="4">' +
+      t(report.truncated ? 'sparse' : report.issueTotal ? 'ok' : 'allGood') + '</td></tr>';
+    byId('pagebuttons').hidden = pages <= 1;
+    byId('prev').disabled = page <= 0;
+    byId('next').disabled = page >= pages-1;
+    byId('page').textContent = (page+1) + ' / ' + pages;
+    byId('notes').textContent = (report.truncated ? t('sparse') + ' ' : '') + t('hintReport');
+  }
+
+  function status(key) {
+    byId('status').hidden = !key;
+    byId('status').textContent = key ? t(key) : '';
+  }
+  function render() {
+    document.documentElement.lang = lang ? 'en' : 'zh-CN';
+    document.title = 'RTK Log Check · ' + t('title');
+    document.querySelectorAll('[data-i]').forEach(el => { el.textContent = t(el.dataset.i); });
+    byId('language').textContent = lang ? '中文' : 'EN';
+    byId('prev').setAttribute('aria-label',t('prev'));
+    byId('next').setAttribute('aria-label',t('next'));
+    byId('ver').textContent = 'RTK Log Check  v' + api.VERSION;
+    overview(); plot(); table(); status(report.gga.count ? '' : 'invalid');
+  }
+  async function load(input, next = limits) {
+    const current = ++job;
+    status('working');
+    try {
+      const reader = api.stream(next);
+      if (input.file) {
+        const decoder = new TextDecoder('utf-8');
+        const step = 512 * 1024;
+        for (let start = 0; start < input.file.size; start += step) {
+          const data = await input.file.slice(start,start+step).arrayBuffer();
+          if (current !== job) return;
+          reader.write(decoder.decode(data,{stream:true}));
+        }
+        reader.write(decoder.decode());
+      } else reader.write(input.text);
+      if (current !== job) return;
+      report = reader.finish();
+      limits = next;
+      source = input;
+      page = 0; filter = 'all'; render();
+    } catch { if (current === job) status('error'); }
+  }
+  function save(format) {
+    const json = format === 'json';
+    const data = json ? JSON.stringify(report,null,2) : api.csv(report);
+    const url = URL.createObjectURL(new Blob([data], {type:json ? 'application/json' : 'text/csv;charset=utf-8'}));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = (source.kind === 'demoName' ? 'rtk-demo' : 'rtk-report') + '.' + format;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+  }
+  function inputs(values) {
+    byId('inputs').innerHTML = Object.keys(api.DEFAULTS).map(k=>'<label>' + t(k) +
+      '<input type="number" required min="0.000001" max="1000000" step="any" id="limit-' + k +
+      '" value="' + values[k] + '"></label>').join('');
+  }
+  byId('language').onclick = () => { lang = 1-lang; render(); };
+  byId('pick').onclick = () => byId('log').click();
+  byId('log').onchange = e => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (file) load({kind:'fileName', file});
+  };
+  byId('paste').onclick = () => { byId('pasteBox').showModal(); byId('raw').focus(); };
+  byId('read').onclick = () => {
+    const text = byId('raw').value;
+    byId('pasteBox').close(); load({kind:'textName',text});
+  };
+  byId('pasteBox').onclose = () => { byId('raw').value = ''; };
+  byId('demo').onclick = () => load({kind:'demoName',text:DEMO_LOG});
+  byId('tune').onclick = () => { inputs(limits); byId('tuneBox').showModal(); };
+  byId('reset').onclick = () => inputs(api.DEFAULTS);
+  byId('apply').onclick = () => {
+    const next = {};
+    for (const k of Object.keys(api.DEFAULTS)) {
+      const el = byId('limit-' + k);
+      if (!el.reportValidity()) return;
+      next[k] = el.valueAsNumber;
+    }
+    byId('tuneBox').close(); load(source,next);
+  };
+  document.querySelectorAll('.close').forEach(b => { b.onclick = () => b.closest('dialog').close(); });
+  byId('filters').onclick = e => {
+    if (!e.target.dataset.filter) return;
+    filter = e.target.dataset.filter; page = 0; table();
+    byId('filters').querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+  };
+  byId('prev').onclick = () => { if (page > 0) page--; table(); };
+  byId('next').onclick = () => { page++; table(); };
+  byId('json').onclick = () => save('json');
+  byId('csv').onclick = () => save('csv');
+  window.addEventListener('dragover', e => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault(); byId('overlay').hidden = false;
+  });
+  window.addEventListener('dragleave', e => { if (!e.relatedTarget) byId('overlay').hidden = true; });
+  window.addEventListener('drop', e => {
+    e.preventDefault(); byId('overlay').hidden = true;
+    if (e.dataTransfer.files.length !== 1) { status('one'); return; }
+    load({kind:'fileName',file:e.dataTransfer.files[0]});
+  });
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "rtk-log-check",
+  "version": "0.1.0",
+  "description": "Offline, coordinate-free diagnostics for NMEA GGA, RMC and GST logs",
+  "private": true,
+  "type": "commonjs",
+  "main": "src/analyzer.js",
+  "bin": { "rtk-log-check": "./cli.js" },
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test",
+    "build": "node scripts/build.js",
+    "demo": "node cli.js examples/demo.nmea"
+  }
+}
