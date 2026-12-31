@@ -1,6 +1,6 @@
 {
   "name": "rtk-log-check",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Offline, coordinate-free diagnostics for NMEA GGA, RMC and GST logs",
   "private": true,
   "type": "commonjs",

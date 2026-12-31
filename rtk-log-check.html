@@ -157,7 +157,7 @@ input{width:120px}
 
 // One implementation for the offline page and the Node.js CLI.
 const RtkLogCheck = (() => {
-  const VERSION = '0.1.0';
+  const VERSION = '0.2.0';
   const DEFAULTS = Object.freeze({ gap: 2, age: 5, hdop: 2 });
   const DETAIL_LIMIT = 500;
   const MAX_LINE = 65536;
@@ -205,23 +205,64 @@ const RtkLogCheck = (() => {
           const a = bins[i], b = bins[i + 1];
           for (const k of ['count', 'fixed', 'float', 'other', 'none']) a[k] += b[k];
           a.last = b.last;
+          a.lastLine = b.lastLine;
           merged.push(a);
         }
         bins = merged;
         width *= 2;
       }
       if (!bins.length || bins.at(-1).count === width) {
-        bins.push({ first: number, last: number, line, count: 0, fixed: 0, float: 0, other: 0, none: 0 });
+        bins.push({ first: number, last: number, line, lastLine: line, count: 0, fixed: 0, float: 0, other: 0, none: 0 });
       }
       const bin = bins.at(-1);
       bin[key]++;
       bin.count++;
       bin.last = number;
+      bin.lastLine = line;
     }
     return { push, get: () => bins };
   }
 
+  // A loss begins at the first accepted non-fixed GGA after quality 4.
+  // Count transitions even with incomplete timing, but never invent a duration.
+  function trackRecovery(data) {
+    let active = null, elapsed = 0, reason = null;
+    function interrupt(why) {
+      if (active && !reason) reason = why;
+    }
+    function record(line, key, previousKey, micros, discontinuity) {
+      if (active) {
+        if (discontinuity) interrupt(discontinuity);
+        if (!reason) elapsed += micros;
+        if (key !== 'fixed') { active.samples++; return; }
+        active.recoveredLine = line;
+        active.reason = reason;
+        data.recovered++;
+        data.openFromLine = null;
+        if (!reason) {
+          active.seconds = elapsed / 1e6;
+          data.timed++;
+          data.longestSeconds = Math.max(data.longestSeconds ?? 0, active.seconds);
+        }
+        active = null;
+      } else if (previousKey === 'fixed' && key !== 'fixed') {
+        // The interval *before* the first non-fixed sample is outside the
+        // measured window. A gap there must not inflate the recovery time.
+        active = { lostLine: line, recoveredLine: null, samples: 1, seconds: null,
+          reason: 'open', gapBeforeLoss: discontinuity === 'gap' };
+        data.openFromLine = line;
+        elapsed = 0;
+        reason = null;
+        if (data.episodes.length < DETAIL_LIMIT) data.episodes.push(active);
+        else data.truncated = true;
+      }
+    }
+    return { record, interrupt };
+  }
+
   function create(options = {}) {
+    const onIssue = options.onIssue;
+    if (onIssue !== undefined && typeof onIssue !== 'function') throw new TypeError('onIssue');
     const thresholds = {};
     for (const [key, fallback] of Object.entries(DEFAULTS)) {
       const v = options[key] === undefined ? fallback : options[key];
@@ -234,14 +275,20 @@ const RtkLogCheck = (() => {
       gga: { count: 0, fixed: 0, float: 0, other: 0, none: 0, fixedPercent: null,
         drops: 0, maxGap: null, maxAge: null, maxHdop: null, minSatellites: null },
       rmc: { count: 0, void: 0 }, gst: { count: 0, maxHorizontalSigma: null },
-      issueCounts: {}, issueTotal: 0, issues: [], truncated: false, bins: []
+      recovery: { recovered: 0, timed: 0, longestSeconds: null, openFromLine: null,
+        episodes: [], truncated: false },
+      issueCounts: {}, issueRanges: {}, issueTotal: 0, issues: [], truncated: false, bins: []
     };
     const g = report.gga;
     const plot = timeline();
+    const recovery = trackRecovery(report.recovery);
     let previous = null, lastQuality = null, finished = false;
     function issue(code, value = null) {
       report.issueCounts[code] = (report.issueCounts[code] || 0) + 1;
+      const range = report.issueRanges[code] ??= {first: report.lines, last: report.lines};
+      range.last = report.lines;
       report.issueTotal++;
+      if (onIssue) onIssue({ line: report.lines, code, value });
       if (report.issues.length < DETAIL_LIMIT) {
         report.issues.push({ line: report.lines, code, value });
       } else report.truncated = true;
@@ -261,18 +308,22 @@ const RtkLogCheck = (() => {
       g.count++;
       g[key]++;
       plot.push(key, report.lines, g.count);
+      let dt = 0, discontinuity = null;
       if (previous !== null) {
         // Time-of-day only. Assume a backward jump > 12 h crosses midnight.
-        let dt = t - previous;
+        dt = t - previous;
         if (dt < -43200e6) dt += 86400e6;
         const seconds = dt / 1e6;
-        if (dt < 0) issue('REVERSED', seconds);
-        else if (dt === 0) issue('DUPLICATE', 0);
+        if (dt <= 0) {
+          discontinuity = 'order';
+          issue(dt < 0 ? 'REVERSED' : 'DUPLICATE', seconds);
+        }
         else {
           g.maxGap = Math.max(g.maxGap ?? 0, seconds);
-          if (seconds > thresholds.gap) issue('GAP', seconds);
+          if (seconds > thresholds.gap) { discontinuity = 'gap'; issue('GAP', seconds); }
         }
       }
+      recovery.record(report.lines, key, lastQuality, dt, discontinuity);
       previous = t;
       if (lastQuality === 'fixed' && key !== 'fixed') { g.drops++; issue('FIX_LOST', q); }
       if (key === 'none' && lastQuality !== 'none') issue('NO_FIX');
@@ -320,11 +371,17 @@ const RtkLogCheck = (() => {
     function line(value) {
       if (finished) throw new Error('Analysis already finalized');
       report.lines++;
-      if (value === null || value.length > MAX_LINE) { issue('LONG_LINE'); return; }
+      if (value === null || value.length > MAX_LINE) {
+        recovery.interrupt('missing'); issue('LONG_LINE'); return;
+      }
       const start = value.indexOf('$');
       if (start < 0) { report.ignoredLines++; return; }
       const parts = value.slice(start + 1).split('$');
-      for (const part of parts) sentence('$' + part.trimEnd());
+      for (const part of parts) {
+        const before = report.rejected;
+        sentence('$' + part.trimEnd());
+        if (report.rejected !== before && /^[A-Z]{2}GGA/.test(part)) recovery.interrupt('missing');
+      }
     }
 
     function finish() {
@@ -385,13 +442,11 @@ const RtkLogCheck = (() => {
     return reader.finish();
   }
 
-  function csv(report) {
-    const rows = ['line,code,value'];
-    for (const {line, code, value} of report.issues) rows.push([line, code, value].join(','));
-    return rows.join('\r\n') + '\r\n';
-  }
+  const CSV_HEADER = 'line,code,value\r\n';
+  const csvRow = ({line, code, value}) => [line, code, value].join(',') + '\r\n';
+  const csv = report => CSV_HEADER + report.issues.map(csvRow).join('');
 
-  return { VERSION, DEFAULTS, DETAIL_LIMIT, create, stream, analyze, checksum, csv };
+  return { VERSION, DEFAULTS, DETAIL_LIMIT, create, stream, analyze, checksum, csv, csvRow, CSV_HEADER };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = RtkLogCheck;
 </script>
