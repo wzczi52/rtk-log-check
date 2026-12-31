@@ -1,50 +1,54 @@
 # RTK Log Check
 
-**Find where an RTK receiver lost its fixed solution without sharing a field log.** Open a single offline HTML file or run the same checks from a Node.js terminal. The interface supports Chinese and English.
+[![Test and rebuild](https://github.com/wzczi52/rtk-log-check/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/wzczi52/rtk-log-check/actions/workflows/test.yml) · [中文说明](README.zh-CN.md) · [Changes](CHANGELOG.md) · [MIT](LICENSE)
 
-[中文使用说明](README.zh-CN.md) · [Download the offline tool](https://github.com/wzczi52/rtk-log-check/raw/refs/heads/main/rtk-log-check.html) · [Synthetic log](examples/demo.nmea) · [MIT](LICENSE)
+**Where did the receiver lose its fixed solution, and how long did it take to recover?** Check NMEA logs in one offline HTML file or use the same analyzer in a terminal. Reports include source line numbers and omit coordinates, raw sentences, filenames and absolute timestamps.
 
-## Try a two-minute session
+**[Download the offline checker](https://github.com/wzczi52/rtk-log-check/releases/latest/download/rtk-log-check.html)** · [Release notes and checksum](https://github.com/wzczi52/rtk-log-check/releases/latest) · [Synthetic log](examples/demo.nmea) · [Report a problem](https://github.com/wzczi52/rtk-log-check/issues/new/choose)
 
-1. Save [rtk-log-check.html](rtk-log-check.html) using GitHub’s **Download raw file** control. If a browser displays source code, save the file with its original `.html` extension.
-2. Open the saved file in a recent browser. No server, sign-in, package installation or network connection is needed. Choose **EN** for English.
-3. The default example is synthetic. Filter by **Timing** to find a six-second gap at line 96. At the same line the solution changes from fixed to no fix. The damaged sentence at line 81 is separately reported and excluded.
-4. Drop a single UTF-8 text file onto the page, or choose **Paste text**. Adjust thresholds, then export a JSON report or CSV findings. **Clear and load demo** releases the current input.
+![Offline dashboard with two observed losses and the lines where fixed positioning returned](docs/dashboard.png)
 
-The example contains 145 lines and 120 accepted GGA records. It yields 97 fixed, 16 float, 4 other and 3 without a fix, with two transitions out of fixed. The dashboard shows 80.8% fixed. Eight findings are expected at the default thresholds.
+## Diagnose a recording
+
+1. Save [rtk-log-check.html](rtk-log-check.html) with **Download raw file**. Open it locally in a recent browser and select **EN** for English. The saved page works offline without an account, server or installation.
+2. The example opens automatically. Under **Fix recovery**, lines 53–59 show six seconds to regain a fixed solution. At line 96 there is a six-second gap **before** the loss. The receiver next reports a fixed solution at line 106, eight seconds after the first non-fixed sample. Counting the preceding gap would give a misleading 14 seconds.
+3. Drop a UTF-8 text file from one receiver or choose **Paste text**. Move over the chart, tap it or use the arrow keys to find the source lines. The horizontal axis follows sample order.
+4. Set thresholds for your logging rate. Export **JSON** for a summary and recovery episodes or **CSV** for a list of findings. **Clear and load demo** releases the current input.
+
+A blank recovery duration means the log ended before the next fixed sample, a timestamp repeated or went backwards, a gap exceeded the selected threshold, or a GGA record was damaged. The table explains which condition was observed. Initial acquisition is excluded.
 
 ## Command line
 
-Use Node.js 22+ with no third-party dependencies. Run from the repository root.
+Use Node.js 22+ from the repository root. The CLI and core tests have no third-party runtime dependencies.
 
 ```sh
 node cli.js examples/demo.nmea
-node cli.js --json --gap 2 --age 5 --hdop 2 examples/demo.nmea > report.json
-node cli.js --csv examples/demo.nmea > findings.csv
+node cli.js --gap 2 --age 5 --hdop 2 --json examples/demo.nmea > report.json
+node cli.js --csv-all examples/demo.nmea > findings.csv
 node cli.js --strict examples/demo.nmea
-node cli.js --help
 ```
 
-Use `-` instead of a path for standard input. The CLI exits with 0 for usable GGA input, 1 for findings in strict mode, and 2 for invalid arguments, read failure or no usable GGA. The example intentionally returns 1 in strict mode.
+Pass `-` for standard input. Exit codes are **0** for usable GGA input, **1** for findings in strict mode and **2** for invalid arguments, a read error or no usable GGA. The example intentionally exits with 1 in strict mode.
 
-## What the numbers mean
-
-| Input | Checks and interpretation |
+| Output | What is retained |
 | --- | --- |
-| GGA | Fixed share is quality 4 divided by all accepted GGA sentences, including quality 0. Quality 5 is float, 0 is no fix and other one-digit values are grouped separately. A loss is a transition from 4 to a different quality. |
-| Timing | Positive intervals between adjacent accepted GGA records, repeated UTC, reversed UTC and gaps over 2 seconds. The plot follows record order. Each bucket retains counts by quality. |
-| Corrections | Age over 5 seconds or HDOP over 2 triggers a finding. Missing values remain unknown. The three defaults are adjustable and serve as starting points. |
-| RMC | Checks UTC, status and active coordinates. Void status is reported separately. RMC does not change the GGA denominator. |
-| GST | Reports the maximum root-sum-square of latitude and longitude error standard deviations in metres. This receiver estimate cannot establish real-world accuracy. |
+| Text | Totals, first and last source line for each finding type, recovery counts and longest measurable recovery |
+| `--json` | Full counts, per-code ranges, first 500 findings, first 500 loss episodes, up to 240 chart buckets |
+| `--csv` | First 500 findings in the original `line,code,value` format |
+| `--csv-all` | Every finding, streamed with the same columns. Check the exit code before using redirected output. |
 
-### Scope and limits
+See the [report fields and reproducible examples](docs/report.md) for a small integration recipe, timing rules and privacy limits.
 
-- Use one receiver per file. Standard two-letter talker IDs, line prefixes, adjacent sentences and CR/LF/CRLF are supported. Each recognized sentence needs an XOR checksum with exactly two hex digits. Trailing non-whitespace text after the checksum is rejected.
-- GGA requires fields through HDOP. Optional satellite count, HDOP and correction age are checked when present. Quality 0 may lack coordinates. This tool checks selected fields, not every NMEA field or vendor-specific extension.
-- UTC accepts up to six fractional digits. A backward jump greater than 12 hours is treated as midnight. Absolute dates, leap seconds, multi-day gaps and merged receiver streams are not reconstructed. Split sessions when that assumption does not hold.
-- Receiver quality codes and correction fields can vary by configuration. Confirm the mapping for your device. A fixed solution alone does not certify survey accuracy or compliance.
-- Input files are read in chunks. Lines longer than 65,536 UTF-16 code units are skipped and flagged. The JSON summary counts all findings, with up to 500 details and 240 plot buckets. CSV contains the first 500 findings. `NO_GGA` and `NO_FIXED` are session-wide findings emitted at end of input.
-- The app makes no network requests. Reports omit coordinates, filenames, absolute timestamps and raw sentences. Counts, line numbers, intervals and quality statistics can still reveal operational patterns. Review reports before sharing.
+## Interpretation
+
+| Source | What is checked |
+| --- | --- |
+| GGA | Quality 4 counts as fixed, 5 as float, 0 as no fix. Other one-digit codes are grouped together. Fixed share includes every accepted GGA in its denominator. |
+| UTC | Consecutive GGA samples are checked for reversed or repeated time and intervals over 2 seconds. A backward jump greater than 12 hours is treated as midnight. |
+| Corrections | The defaults flag correction age above 5 seconds or HDOP above 2. Empty fields remain unknown. All three thresholds are adjustable. |
+| RMC / GST | RMC void status is counted separately. GST shows the maximum root-sum-square of latitude and longitude standard deviations in metres. |
+
+Use one continuous log per receiver. The parser checks selected fields of GGA, RMC and GST with valid checksums. Receiver settings can change quality code meanings. Confirm the mapping in your receiver manual. Fix status and receiver estimates alone cannot establish survey accuracy.
 
 ## Development
 
@@ -53,8 +57,6 @@ node scripts/build.js
 node --test
 ```
 
-The build bundles [the shared analyzer](src/analyzer.js), the [browser UI](web/) and a deterministic [synthetic session](scripts/demo.js). Edit the sources and rebuild before committing. See [CONTRIBUTING.md](CONTRIBUTING.md) for a test workflow and bug-report checklist.
+The build combines [the analyzer](src/analyzer.js), [browser UI](web/) and [synthetic fixture](scripts/demo.js). See [CONTRIBUTING.md](CONTRIBUTING.md) for offline browser tests, screenshot generation and a privacy checklist. Please use synthetic data in issues and pull requests.
 
-Field interpretation follows the receiver documentation for [GGA](https://docs.novatel.com/OEM7/Content/Logs/GPGGA.htm), [GST](https://docs.novatel.com/OEM7/Content/Logs/GPGST.htm), [RMC](https://receiverhelp.trimble.com/alloy-gnss/en-us/nmea0183-messages-rmc.html) and [NMEA checksums](https://receiverhelp.trimble.com/alloy-gnss/en-us/NMEA-0183messages_MessageOverview.html).
-
-Maintained by [@wzczi52](https://github.com/wzczi52). Released under the [MIT License](LICENSE).
+Maintained by [@wzczi52](https://github.com/wzczi52).

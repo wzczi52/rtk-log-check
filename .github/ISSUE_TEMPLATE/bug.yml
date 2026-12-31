@@ -1,0 +1,30 @@
+name: Report a problem / 反馈问题
+description: Report an unexpected finding, missing event or viewer issue using synthetic data.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Use synthetic data only.** Remove coordinates, receiver IDs, credentials and file paths. Please do not upload field logs or unreviewed screenshots.
+        **请仅使用模拟数据。** 不要上传真实作业日志、坐标、设备编号、凭据或未检查的截图。
+  - type: input
+    id: version
+    attributes:
+      label: Version and environment / 版本与运行环境
+      placeholder: "0.2.0 · Chrome on Windows or node --version"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps and thresholds / 复现步骤和阈值
+      description: Use the bundled demo or a fabricated sentence. Include the gap, age and HDOP settings.
+      placeholder: "Open the demo, set the gap threshold to 6 s and select Timing."
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and observed behavior / 预期和实际结果
+      description: Include the finding code and source line where possible.
+    validations:
+      required: true

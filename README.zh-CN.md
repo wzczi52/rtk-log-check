@@ -1,50 +1,62 @@
 # RTK 定位日志检查工具
 
-把接收机导出的 NMEA 日志拖进浏览器，找出在哪一行丢失固定解、采样中断或差分数据变旧。处理过程只在本机进行，浏览器和命令行共用同一套检查逻辑。
+[![自动测试](https://github.com/wzczi52/rtk-log-check/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/wzczi52/rtk-log-check/actions/workflows/test.yml) · [English](README.md) · [版本记录](CHANGELOG.md) · [MIT 许可证](LICENSE)
 
-[English](README.md) · [下载单文件离线版](https://github.com/wzczi52/rtk-log-check/raw/refs/heads/main/rtk-log-check.html) · [模拟日志](examples/demo.nmea) · [MIT 许可证](LICENSE)
+**接收机在哪一行丢失固定解？多久恢复？** 将 NMEA 日志拖进离线页面即可查看。也可以在命令行批量处理。报告保留原始行号，省略坐标、原始语句、文件名和绝对时间。
 
-## 第一次使用
+**[下载单文件离线版](https://github.com/wzczi52/rtk-log-check/releases/latest/download/rtk-log-check.html)** · [版本说明与校验文件](https://github.com/wzczi52/rtk-log-check/releases/latest) · [模拟日志](examples/demo.nmea) · [反馈问题](https://github.com/wzczi52/rtk-log-check/issues/new/choose)
 
-1. 在 GitHub 打开 [rtk-log-check.html](rtk-log-check.html)，点击 **Download raw file** 下载。若浏览器直接显示源码，请另存为扩展名为 `.html` 的文件。
-2. 用新版 Chrome、Edge 或 Firefox 打开下载的文件。无需安装依赖，也无需联网。
-3. 默认展示模拟日志。点“时间连续性”，可看到第 96 行与上条有效 GGA 相隔 6 秒。切换到“定位状态”，可看到同一行从固定解转为无定位。第 81 行的校验错误单独计数。
-4. 拖入一个 UTF-8 文本文件，或选择“粘贴文本”。根据接收机输出频率设置阈值。JSON 含汇总和明细，CSV 只含问题明细。点击“清除并查看示例”可移除当前输入。
+![离线页面展示模拟日志的两次固定解丢失、恢复行号与恢复用时](docs/dashboard.zh-CN.png)
 
-示例共 145 行，包含 120 条通过解析的 GGA。固定解 97 条、浮点解 16 条、其他解 4 条、无定位 3 条。固定解占比为 80.8%，两次丢失固定解。按默认阈值共报告 8 个问题。
+## 用模拟日志看一次完整排查
+
+1. 在 GitHub 打开 [rtk-log-check.html](rtk-log-check.html)，点击 **Download raw file** 保存文件，用新版浏览器双击打开。不用注册、联网或安装软件。
+2. 查看“固定解恢复”。示例在第 53 行丢失固定解，第 59 行恢复，用了 6 秒。第二次丢失发生在第 96 行，第 106 行恢复，用了 8 秒。第 96 行之前还有 6 秒的采样空白，工具不会把它算进恢复用时。
+3. 导入单台接收机的 UTF-8 文本日志，或选择“粘贴文本”。在状态图上悬停、轻触或用方向键查看原始行号。横轴按记录顺序排列。
+4. 根据设备输出频率调整阈值。JSON 包含汇总、恢复区间和问题明细，CSV 包含问题明细。选择“清除并查看示例”可移除当前输入。
+
+如果记录结束时仍未恢复，或者恢复过程中出现时间重复、倒退、采样中断或 GGA 损坏，表格会说明原因并将时长留空。首次获得固定解前的等待时间不计为丢失。
+
+## 命令行
+
+使用 Node.js 22 或更高版本，在项目根目录运行。命令行工具和核心测试均不依赖第三方包。
+
+```sh
+node cli.js examples/demo.nmea
+node cli.js --gap 2 --age 5 --hdop 2 --json examples/demo.nmea > report.json
+node cli.js --csv-all examples/demo.nmea > findings.csv
+node cli.js --strict examples/demo.nmea
+```
+
+用 `-` 代替文件名可以从标准输入读取。退出码 **0** 表示有可解析的 GGA，严格模式发现问题时返回 **1**，参数错误、读取失败或没有可用的 GGA 时返回 **2**。模拟日志在严格模式下应返回 1。
+
+| 输出方式 | 内容 |
+| --- | --- |
+| 默认文本 | 各类问题数量、首末行号、恢复次数、最长可测恢复用时 |
+| `--json` | 全量统计、每类问题的首末行号、前 500 条问题、前 500 段恢复记录，最多 240 个图表分组 |
+| `--csv` | 前 500 条问题，列为 `line,code,value` |
+| `--csv-all` | 按相同列名流式导出所有问题。使用结果前先检查退出码。 |
+
+[报告字段与复现示例](docs/report.md)给出了程序接入方法、计时规则和隐私边界。
 
 ## 如何理解结果
 
 | 检查项 | 计算方式 |
 | --- | --- |
-| 固定解占比 | 质量码 4 的条数除以所有通过解析的 GGA 条数。分母包含质量码 0。质量码 5 表示浮点解，其他非零、非 4 和非 5 的单数字质量码归入其他解。 |
-| 固定解丢失 | 上一条有效解析的 GGA 为固定解，当前一条转为其他状态。连续多条浮点解只记一次丢失。 |
-| 时间连续性 | 检查相邻 GGA 的 UTC 时间，标出重复、倒退和超过 2 秒的间隔。横轴按记录顺序排列。 |
-| 差分龄期与 HDOP | 默认在差分龄期大于 5 秒或 HDOP 大于 2 时提示。留空的字段按未知处理。可调整三个阈值。 |
-| RMC / GST | 单独统计 RMC 的 V 状态。GST 取经纬度误差标准差平方和的平方根，单位为米，显示全程最大值。 |
+| 固定解占比 | 质量码 4 的条数除以所有通过解析的 GGA 条数，分母包含质量码 0。质量码 5 表示浮点解，0 表示无定位，其他单数字质量码归入其他解。 |
+| 时间连续性 | 对相邻有效 GGA 的 UTC 时间进行比较，标出重复、倒退和超过 2 秒的间隔。时间倒退超过 12 小时按跨午夜处理。 |
+| 差分龄期与 HDOP | 默认在差分龄期大于 5 秒或 HDOP 大于 2 时提示，留空按未知处理。三个阈值都可调整。 |
+| RMC 与 GST | 单独统计 RMC 的 V 状态。GST 取经纬度误差标准差平方和的平方根，单位为米，显示全程最大值。 |
 
-### 使用边界
+每个文件只放一台接收机的连续日志。工具检查校验和与部分字段。质量码的含义可能因设备设置而异，请对照接收机手册。仅凭固定解状态或接收机估算值无法证明实际测量精度。
 
-- 每次分析一台接收机的连续日志。支持双字母设备前缀、行首时间戳、同一行紧邻的多条语句，以及 CR、LF、CRLF 换行。需要星号和两位十六进制校验值。校验值后附加非空白文本的语句会被排除。
-- GGA 至少要有到 HDOP 为止的字段。质量码为 0 时允许坐标为空。程序只检查用于统计的部分字段，未覆盖所有厂商扩展。
-- UTC 秒数最多保留六位小数。时间倒退超过 12 小时按跨午夜处理。跨多日、闰秒、混合设备日志请先拆分。设备对质量码和差分字段的定义可能不同，请对照手册核实。
-- 固定解、HDOP 和接收机估算的误差都不能单独证明实际测量精度。阈值可根据作业要求调整。
-- 文件分块读取。超过 65,536 个 UTF-16 代码单元的单行会跳过并标记。统计覆盖整个输入，最多保留前 500 条问题、240 个图表分组。CSV 只导出前 500 条问题。没有 GGA 或没有固定解时，在输入结束处记录全程提示。
-- 报告不含坐标、文件名、绝对时间或原始语句。行号、间隔与统计值仍可能反映作业规律，分享前请自行检查。请勿把真实测绘日志上传到公开仓库。
-
-## 命令行和开发
-
-安装 Node.js 22 或更高版本后，在项目目录运行以下命令。无需安装第三方包。
+## 参与开发
 
 ```sh
-node cli.js examples/demo.nmea
-node cli.js --json --gap 2 --age 5 --hdop 2 examples/demo.nmea > report.json
-node cli.js --csv examples/demo.nmea > findings.csv
-node cli.js --strict examples/demo.nmea
 node scripts/build.js
 node --test
 ```
 
-用 `-` 代替文件名可从标准输入读取。退出码 0 表示有可解析的 GGA，严格模式发现问题时返回 1，参数错误、读取失败或没有可用 GGA 时返回 2。模拟日志在严格模式下应返回 1。
+[贡献指南](CONTRIBUTING.md)介绍浏览器测试、界面截图和隐私检查。请使用模拟数据反馈问题，不要上传真实作业日志。
 
-[参与贡献](CONTRIBUTING.md) · [字段参考资料](README.md#development) · 主要维护者 [@wzczi52](https://github.com/wzczi52)
+主要维护者 [@wzczi52](https://github.com/wzczi52)。
