@@ -59,6 +59,23 @@ h2{font-size:17px;font-weight:650;letter-spacing:-.25px}
 #plot svg{width:100%;height:102px;display:block;stroke:none;overflow:visible}
 #plot text{font:12px "Segoe UI","Microsoft YaHei",sans-serif;fill:#c0d3d7}
 #plot .bucket:hover{fill:#fff;opacity:.15}
+#plot .bucket.active{fill:#fff;opacity:.18}
+#plot:focus-visible{outline:2px solid var(--fixed);outline-offset:4px}
+#plot[role=slider]{cursor:crosshair;touch-action:pan-y}
+#loading{display:flex;align-items:center;gap:14px;margin:0 0 16px;color:var(--muted)}
+#loading progress{flex:1;min-width:40px;accent-color:var(--green)}
+.recovery .toolbar{padding-bottom:16px}
+#recoveryNote{font-size:13px;color:var(--muted)}
+.recovery th,.recovery td{width:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+.recovery td:nth-child(2){font-weight:400}
+.recovery td:nth-child(4){color:var(--green);font-weight:650}
+.recovery .caution, .recovery .badge.caution{color:#884a09}
+.recovery .badge.caution{background:#fff1d9}
+#ranges{margin:0 20px 14px;padding:13px 15px;border-radius:8px;background:#fff6e3;color:#75460c;font-size:13px}
+#ranges ul{display:flex;flex-wrap:wrap;gap:5px 18px;margin:6px 0 0;padding:0;list-style:none}
+#ranges li{font-variant-numeric:tabular-nums;font-size:12px}
+.scroll:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+@media(max-width:600px){.recovery table{min-width:0}.recovery thead{display:none}.recovery tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:10px 14px;gap:7px 12px;border-block-start:1px solid var(--line)}.recovery td{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap;border:none;padding:0;width:auto;white-space:normal}.recovery td:before{content:attr(data-label);font-size:12px;font-weight:400;color:var(--muted)}.recovery td:last-child{grid-column:1/-1;justify-content:flex-start}.recovery td:last-child:before{display:none}#ranges{margin-inline:14px}}
 #plot .empty{color:#d2e1e3;text-align:center;padding:32px}
 .chartfoot{font-size:12px;color:#b1c9cd;gap:5px 15px;border-top:1px solid #335055;padding-top:12px}
 #inspect{color:#e4f5f0}
@@ -125,11 +142,19 @@ input{width:120px}
 </section>
 <div id="drop"><span data-i="hint"></span><button class="link" id="demo" data-i="demo"></button></div>
 <div id="status" role="status" aria-live="polite" hidden></div>
+<div id="loading" hidden><progress id="progress" max="100" value="0"></progress><span id="progressText"></span><button class="compact" id="stop" data-i="cancel"></button></div>
 <section class="metrics" id="metrics"></section>
 <section class="chart">
 <div class="charthead"><h2 data-i="chart"></h2><div id="legend"></div></div>
-<div id="plot" role="img"></div>
+<div id="plot" role="slider" tabindex="0" aria-valuemin="1" aria-describedby="axis"></div>
 <div class="chartfoot"><span id="axis"></span><span id="inspect" aria-live="polite"></span></div>
+</section>
+<section class="box recovery" id="recovery" hidden>
+<div class="toolbar"><div class="label"><h2 data-i="recoveries"></h2><span id="recovered" class="badge real"></span></div>
+<span id="recoveryNote"></span></div>
+<div class="scroll"><table><thead><tr><th data-i="lostAt"></th><th data-i="returnedAt"></th><th data-i="nonFixed"></th><th data-i="duration"></th><th data-i="coverage"></th></tr></thead>
+<tbody id="windows"></tbody></table></div>
+<div class="pages"><span id="recoveryHelp"></span><div class="actions" id="episodeButtons"><button id="backEpisode">‹</button><span id="episodePage"></span><button id="nextEpisode">›</button></div></div>
 </section>
 <section class="box">
 <div class="toolbar"><div class="label"><h2 data-i="issues"></h2><span class="count" id="count"></span></div>
@@ -138,6 +163,7 @@ input{width:120px}
 <button class="compact" id="json"><svg><use href="#down"/></svg>JSON</button>
 <button class="compact" id="csv"><svg><use href="#down"/></svg>CSV</button></div></div>
 <div id="filters"></div>
+<div id="ranges" hidden></div>
 <div class="scroll"><table><thead><tr><th data-i="line"></th><th data-i="event"></th><th data-i="value"></th><th data-i="action"></th></tr></thead><tbody id="rows"></tbody></table></div>
 <div class="pages"><span id="notes"></span><div class="actions" id="pagebuttons"><button id="prev">‹</button><span id="page"></span><button id="next">›</button></div></div>
 </section>
@@ -473,7 +499,7 @@ const labels = {
   all:['全部','All'], signal:['定位状态','Position'], timing:['时间连续性','Timing'], integrity:['数据完整性','Integrity'],
   metric1:['条有效解析的 GGA','accepted GGA records'],metric2:['次进入无定位状态','no-fix intervals'],
   metric3:['间隔超过','Intervals over'], metric4:['条语句被排除','rejected sentences'],
-  axis:['按 GGA 记录顺序排列，横轴不代表时长','GGA records in input order, not elapsed time'],
+  axis:['横轴按 GGA 记录顺序排列','GGA samples in input order'],
   noPlot:['没有可绘制的 GGA 记录','No usable GGA records to plot'],
   ok:['此分类下没有发现问题。','No findings in this category.'], max:['最大','Max.'],
   sparse:['只显示前 500 条问题，统计覆盖全文。','First 500 findings shown. Totals cover the full input.'],
@@ -486,7 +512,19 @@ const labels = {
   working:['正在本地检查…','Analyzing locally…'], error:['无法读取日志。请检查文件后重试。下方仍为上一次的结果。','Could not read the log. Previous results remain below.'],
   one:['每次只导入一个日志文件。','Import one log at a time.'],
   invalid:['没有可用的 GGA 记录。请检查文件类型、UTC、校验和及字段格式。','No usable GGA. Check the file type, UTC, checksums and fields.'],
-  hover:['指向色条查看记录范围','Hover over a bar for record numbers'],
+  hover:['悬停、轻触或用方向键查看原始行号','Hover, tap or use arrow keys for source lines'],
+  recoveries:['固定解恢复','Fix recovery'],lostAt:['丢失行','Loss line'],returnedAt:['恢复行','Return line'],
+  nonFixed:['非固定解条数','Non-fixed samples'],duration:['恢复用时','Time to return'],coverage:['记录情况','Timing evidence'],
+  recovered:['已恢复','Recovered'], pending:['截至末尾未恢复','Still open at end of log'],
+  longest:['最长恢复用时','Longest measured recovery'],continuous:['采样连续','Continuous samples'],
+  before:['已排除丢失前的采样间隔','Gap before loss excluded'],
+  interrupted:['恢复期间采样中断','Gap during recovery'],outOfOrder:['时间重复或倒退','Duplicate or reversed time'],
+  damaged:['有损坏或跳过的记录','Rejected or skipped record'],
+  recoveryHelp:['从首条非固定解算至下次固定解。记录不连续时，用时留空。','Measured from the first non-fixed sample until the next fixed sample. Interruptions leave the duration blank.'],
+  clippedRecovery:['仅列出前 500 段。','First 500 episodes shown.'],
+  sourceLines:['原始行','Source lines'],late:['明细仅保留前 500 条。以下为各类问题在全文的首次和末次行号。','Details stop at 500. First and last lines below cover the full input.'],
+  allCSV:['用命令行参数 --csv-all 导出全部记录。','Use --csv-all in the CLI to export every finding.'],
+  reading:['正在读取','Reading'], sameSession:['全程','Session'],cancelled:['已取消本次导入，保留之前的结果。','Import cancelled. Previous results retained.'],
   noneSeen:['未提供','Unavailable'],allGood:['按当前阈值未发现异常。','No findings with these thresholds.']
 };
 const findings = {
@@ -513,7 +551,8 @@ const findings = {
   const byId = id => document.getElementById(id);
   const api = RtkLogCheck;
   const states = ['fixed','float','other','none'];
-  let lang = 0, filter = 'all', page = 0, job = 0;
+  let lang = 0, filter = 'all', page = 0, job = 0, episodePage = 0, cursor = 0;
+  let busy = false, progress = 0;
   let source = { kind:'demoName', text:DEMO_LOG };
   let report = api.analyze(DEMO_LOG), limits = {...api.DEFAULTS};
   const t = key => labels[key][lang];
@@ -539,13 +578,17 @@ const findings = {
     byId('demo').disabled = source.kind === 'demoName';
     byId('info').textContent = show(r.lines) + (lang ? ' lines' : ' 行') + '  ·  GGA ' +
       show(g.count) + '  /  RMC ' + show(r.rmc.count) + '  /  GST ' + show(r.gst.count);
-    const pct = g.fixedPercent == null ? '—' : g.fixedPercent.toFixed(1);
+    let pct = g.fixedPercent == null ? '—' : g.fixedPercent.toFixed(1);
+    if (pct === '100.0' && g.fixed !== g.count) pct = '&gt;99.9';
+    if (pct === '0.0' && g.fixed) pct = '&lt;0.1';
     byId('metrics').innerHTML = [
       metric('rate','target',pct,g.count ? '%' : '',show(g.fixed) + ' / ' + show(g.count) + ' ' + t('metric1')),
-      metric('drops','wave',show(g.drops),t('n'),show(num('NO_FIX')) + ' ' + t('metric2')),
+      metric('drops','wave',show(g.drops),t('n'),show(num('NO_FIX')) + ' ' +
+        (lang && num('NO_FIX') === 1 ? 'no-fix interval' : t('metric2'))),
       metric('maxGap','clock',show(g.maxGap),g.maxGap == null ? '' : 's',
         lang ? 'Over ' + limits.gap + ' s: ' + show(num('GAP')) : show(num('GAP')) + ' 次间隔超过 ' + limits.gap + ' 秒'),
-      metric('check','shield',show(r.checksumErrors),t('unit'),show(r.rejected) + ' ' + t('metric4'))
+      metric('check','shield',show(r.checksumErrors),t('unit'),show(r.rejected) + ' ' +
+        (lang && r.rejected === 1 ? 'rejected sentence' : t('metric4')))
     ].join('');
     const stats = [
       [t('allLines'),show(r.lines)],[t('recv'),show(r.recognized)],[t('unsupported'),show(r.unsupported)],
@@ -564,8 +607,15 @@ const findings = {
       show(g[k]) + '</b></span>').join('');
     byId('axis').textContent = t('axis');
     byId('inspect').textContent = bins.length ? t('hover') : '';
-    el.setAttribute('aria-label',states.map(k => t(k) + ' ' + g[k]).join(', '));
-    if (!bins.length) { el.innerHTML = '<div class="empty">' + t('noPlot') + '</div>'; return; }
+    el.setAttribute('aria-label',t('chart'));
+    el.tabIndex = bins.length ? 0 : -1;
+    el.setAttribute('role',bins.length ? 'slider' : 'img');
+    if (!bins.length) {
+      for (const key of ['min','max','now','text']) el.removeAttribute('aria-value' + key);
+      el.innerHTML = '<div class="empty">' + t('noPlot') + '</div>'; return;
+    }
+    el.setAttribute('aria-valuemin','1');
+    el.setAttribute('aria-valuemax',bins.length);
     const width = Math.max(el.clientWidth, 200), left = lang ? 52 : 50;
     const step = (width - left) / bins.length;
     let svg = '<svg aria-hidden="true" viewBox="0 0 ' + width + ' 104" preserveAspectRatio="none">';
@@ -586,16 +636,66 @@ const findings = {
         '" height="104" fill="transparent"/>';
     });
     el.innerHTML = svg + '</svg>';
+    inspect(cursor,document.activeElement === el);
   }
 
-  byId('plot').onpointermove = e => {
-    const b = report.bins[e.target.dataset.index];
+  function inspect(index, visible = true) {
+    const el = byId('plot'), b = report.bins[index];
     if (!b) return;
-    byId('inspect').textContent = 'GGA #' + b.first + (b.last === b.first ? '' : '–' + b.last) +
+    cursor = index;
+    const description = t('sourceLines') + ' ' + b.line + (b.lastLine === b.line ? '' : '–' + b.lastLine) +
+      '  ·  GGA #' + b.first + (b.last === b.first ? '' : '–' + b.last) +
       '  ·  ' + states.filter(k => b[k]).map(k => t(k) + ' ' + b[k]).join(' / ');
+    el.setAttribute('aria-valuenow',index+1);
+    el.setAttribute('aria-valuetext',description);
+    el.querySelector('.active')?.classList.remove('active');
+    if (visible) el.querySelector('[data-index="' + index + '"]')?.classList.add('active');
+    byId('inspect').textContent = visible ? description : t('hover');
+  }
+  const chart = byId('plot');
+  chart.onpointermove = chart.onpointerdown = e => {
+    if (e.target.dataset.index !== undefined) inspect(Number(e.target.dataset.index));
   };
-  byId('plot').onpointerleave = () => { byId('inspect').textContent = report.bins.length ? t('hover') : ''; };
+  chart.onfocus = () => inspect(cursor);
+  chart.onblur = () => inspect(cursor,false);
+  chart.onpointerleave = e => {
+    if (e.pointerType === 'mouse' && document.activeElement !== chart) inspect(cursor,false);
+  };
+  chart.onkeydown = e => {
+    const end = report.bins.length-1;
+    const keys = {ArrowLeft:cursor-1,ArrowDown:cursor-1,ArrowRight:cursor+1,ArrowUp:cursor+1,Home:0,End:end};
+    if (!Object.hasOwn(keys,e.key)) return;
+    e.preventDefault();
+    inspect(Math.min(end,Math.max(0,keys[e.key])));
+  };
   new ResizeObserver(plot).observe(byId('plot'));
+
+  function recoveries() {
+    const rec = report.recovery;
+    byId('recovery').hidden = !report.gga.drops;
+    if (!report.gga.drops) return;
+    const open = rec.openFromLine !== null;
+    byId('recovered').textContent = t('recovered') + ' ' + show(rec.recovered) + ' / ' + show(report.gga.drops);
+    byId('recovered').classList.toggle('caution',open);
+    byId('recoveryNote').textContent = [
+      open ? t('pending') + ' · ' + t('line') + ' ' + show(rec.openFromLine) : '',
+      t('longest') + ' ' + withSeconds(rec.longestSeconds)
+    ].filter(Boolean).join('   /   ');
+    const reasons = { open:'pending', gap:'interrupted', order:'outOfOrder', missing:'damaged' };
+    const columns = ['lostAt','returnedAt','nonFixed','duration','coverage'];
+    const start = episodePage * size, pages = Math.ceil(rec.episodes.length/size);
+    byId('windows').innerHTML = rec.episodes.slice(start,start+size).map(item => {
+      const note = item.reason ? reasons[item.reason] : item.gapBeforeLoss ? 'before' : 'continuous';
+      const values = [show(item.lostLine),show(item.recoveredLine),show(item.samples),withSeconds(item.seconds),t(note)];
+      return '<tr>' + values.map((v,i) => '<td data-label="' + t(columns[i]) +
+        '" class="' + (i===4 && item.reason ? 'caution' : '') + '">' + v + '</td>').join('') + '</tr>';
+    }).join('');
+    byId('episodeButtons').hidden = pages <= 1;
+    byId('backEpisode').disabled = episodePage === 0;
+    byId('nextEpisode').disabled = episodePage+1 >= pages;
+    byId('episodePage').textContent = (episodePage+1) + ' / ' + pages;
+    byId('recoveryHelp').textContent = (rec.truncated ? t('clippedRecovery') + ' ' : '') + t('recoveryHelp');
+  }
 
   function table() {
     const colors = { signal:'#d58b20', timing:'#357fd1', integrity:'#d75d4c' };
@@ -607,6 +707,14 @@ const findings = {
       return '<button data-filter="' + k + '" aria-pressed="' + (k === filter) + '">' + t(k) + ' ' + show(n) + '</button>';
     }).join('');
     const list = report.issues.filter(d => filter === 'all' || findings[d.code][0] === filter);
+    const ranges = Object.entries(report.issueRanges).filter(([code]) =>
+      filter === 'all' || findings[code][0] === filter);
+    byId('ranges').hidden = !report.truncated || !ranges.length;
+    byId('ranges').innerHTML = t('late') + ' ' + t('allCSV') + '<ul>' + ranges.map(([code,r]) => {
+      const location = ['NO_GGA','NO_FIXED'].includes(code) ? t('sameSession') :
+        '#' + r.first + (r.first === r.last ? '' : ' → #' + r.last);
+      return '<li>' + findings[code][lang+1] + ' (' + show(num(code)) + ') · ' + location + '</li>';
+    }).join('') + '</ul>';
     const pages = Math.max(1, Math.ceil(list.length/size));
     page = Math.min(page,pages-1);
     const rows = list.slice(page*size,page*size+size).map(d => {
@@ -618,7 +726,7 @@ const findings = {
         colors[x[0]] + '"></i>' + x[lang+1] + '</td><td>' + v + '</td><td>' + x[lang+3] + '</td></tr>';
     });
     byId('rows').innerHTML = rows.join('') || '<tr><td colspan="4">' +
-      t(report.truncated ? 'sparse' : report.issueTotal ? 'ok' : 'allGood') + '</td></tr>';
+      t(report.truncated && ranges.length ? 'sparse' : report.issueTotal ? 'ok' : 'allGood') + '</td></tr>';
     byId('pagebuttons').hidden = pages <= 1;
     byId('prev').disabled = page <= 0;
     byId('next').disabled = page >= pages-1;
@@ -630,6 +738,18 @@ const findings = {
     byId('status').hidden = !key;
     byId('status').textContent = key ? t(key) : '';
   }
+  function showProgress(percent) {
+    progress = percent;
+    byId('progress').value = percent;
+    byId('progress').setAttribute('aria-label',t('reading'));
+    byId('progressText').textContent = t('reading') + ' ' + percent + '%';
+  }
+  function setBusy(value) {
+    busy = value;
+    byId('loading').hidden = !value;
+    for (const key of ['json','csv','tune']) byId(key).disabled = value;
+    if (value) { showProgress(0); status(''); }
+  }
   function render() {
     document.documentElement.lang = lang ? 'en' : 'zh-CN';
     document.title = 'RTK Log Check · ' + t('title');
@@ -637,12 +757,16 @@ const findings = {
     byId('language').textContent = lang ? '中文' : 'EN';
     byId('prev').setAttribute('aria-label',t('prev'));
     byId('next').setAttribute('aria-label',t('next'));
+    byId('backEpisode').setAttribute('aria-label',t('prev'));
+    byId('nextEpisode').setAttribute('aria-label',t('next'));
     byId('ver').textContent = 'RTK Log Check  v' + api.VERSION;
-    overview(); plot(); table(); status(report.gga.count ? '' : 'invalid');
+    overview(); plot(); recoveries(); table();
+    if (busy) showProgress(progress);
+    else status(report.gga.count ? '' : 'invalid');
   }
   async function load(input, next = limits) {
     const current = ++job;
-    status('working');
+    setBusy(true);
     try {
       const reader = api.stream(next);
       if (input.file) {
@@ -652,6 +776,7 @@ const findings = {
           const data = await input.file.slice(start,start+step).arrayBuffer();
           if (current !== job) return;
           reader.write(decoder.decode(data,{stream:true}));
+          showProgress(Math.floor(100 * Math.min(start+step,input.file.size)/input.file.size));
         }
         reader.write(decoder.decode());
       } else reader.write(input.text);
@@ -659,8 +784,9 @@ const findings = {
       report = reader.finish();
       limits = next;
       source = input;
-      page = 0; filter = 'all'; render();
-    } catch { if (current === job) status('error'); }
+      page = episodePage = cursor = 0; filter = 'all';
+      setBusy(false); render();
+    } catch { if (current === job) { setBusy(false); status('error'); } }
   }
   function save(format) {
     const json = format === 'json';
@@ -690,6 +816,9 @@ const findings = {
   };
   byId('pasteBox').onclose = () => { byId('raw').value = ''; };
   byId('demo').onclick = () => load({kind:'demoName',text:DEMO_LOG});
+  byId('stop').onclick = () => { job++; setBusy(false); status('cancelled'); };
+  byId('backEpisode').onclick = () => { if (episodePage > 0) episodePage--; recoveries(); };
+  byId('nextEpisode').onclick = () => { episodePage++; recoveries(); };
   byId('tune').onclick = () => { inputs(limits); byId('tuneBox').showModal(); };
   byId('reset').onclick = () => inputs(api.DEFAULTS);
   byId('apply').onclick = () => {

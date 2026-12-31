@@ -32,11 +32,19 @@
 </section>
 <div id="drop"><span data-i="hint"></span><button class="link" id="demo" data-i="demo"></button></div>
 <div id="status" role="status" aria-live="polite" hidden></div>
+<div id="loading" hidden><progress id="progress" max="100" value="0"></progress><span id="progressText"></span><button class="compact" id="stop" data-i="cancel"></button></div>
 <section class="metrics" id="metrics"></section>
 <section class="chart">
 <div class="charthead"><h2 data-i="chart"></h2><div id="legend"></div></div>
-<div id="plot" role="img"></div>
+<div id="plot" role="slider" tabindex="0" aria-valuemin="1" aria-describedby="axis"></div>
 <div class="chartfoot"><span id="axis"></span><span id="inspect" aria-live="polite"></span></div>
+</section>
+<section class="box recovery" id="recovery" hidden>
+<div class="toolbar"><div class="label"><h2 data-i="recoveries"></h2><span id="recovered" class="badge real"></span></div>
+<span id="recoveryNote"></span></div>
+<div class="scroll"><table><thead><tr><th data-i="lostAt"></th><th data-i="returnedAt"></th><th data-i="nonFixed"></th><th data-i="duration"></th><th data-i="coverage"></th></tr></thead>
+<tbody id="windows"></tbody></table></div>
+<div class="pages"><span id="recoveryHelp"></span><div class="actions" id="episodeButtons"><button id="backEpisode">‹</button><span id="episodePage"></span><button id="nextEpisode">›</button></div></div>
 </section>
 <section class="box">
 <div class="toolbar"><div class="label"><h2 data-i="issues"></h2><span class="count" id="count"></span></div>
@@ -45,6 +53,7 @@
 <button class="compact" id="json"><svg><use href="#down"/></svg>JSON</button>
 <button class="compact" id="csv"><svg><use href="#down"/></svg>CSV</button></div></div>
 <div id="filters"></div>
+<div id="ranges" hidden></div>
 <div class="scroll"><table><thead><tr><th data-i="line"></th><th data-i="event"></th><th data-i="value"></th><th data-i="action"></th></tr></thead><tbody id="rows"></tbody></table></div>
 <div class="pages"><span id="notes"></span><div class="actions" id="pagebuttons"><button id="prev">‹</button><span id="page"></span><button id="next">›</button></div></div>
 </section>

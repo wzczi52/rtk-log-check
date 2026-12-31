@@ -5,11 +5,19 @@
   "private": true,
   "type": "commonjs",
   "main": "src/analyzer.js",
-  "bin": { "rtk-log-check": "./cli.js" },
-  "engines": { "node": ">=22" },
+  "bin": {
+    "rtk-log-check": "./cli.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "test": "node --test",
+    "test:browser": "node scripts/check-browser.js",
     "build": "node scripts/build.js",
     "demo": "node cli.js examples/demo.nmea"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
   }
 }
